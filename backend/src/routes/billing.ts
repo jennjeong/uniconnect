@@ -127,8 +127,13 @@ function ownWaiting(accountId: string, id: string) {
 billingRouter.post("/orders/:id/transfer", async (req, res) => {
   const account = requireAccount(req)
   const payment = ownWaiting(account.id, String(req.params.id))
-  payment.transferRequestedAt ??= new Date().toISOString()
-  renewExpiry(payment)
+  // 기한은 처음 신청할 때만 다시 센다. 신청할 때마다 다시 세면, 값을 다시 매기지 않는 이 요청만
+  // 되풀이해 끝난 할인가와 코드의 사용 자리를 기한 없이 붙잡아 둘 수 있다. 기한이 지난 뒤의 입금은
+  // 운영자가 확인할 때 지금 값과 맞춰 본다(lib/orderExpiry.ts의 reopenExpired).
+  if (!payment.transferRequestedAt) {
+    payment.transferRequestedAt = new Date().toISOString()
+    renewExpiry(payment)
+  }
   await saveDatabase()
   res.json({ order: paymentView(payment) })
 })

@@ -10443,6 +10443,11 @@ test("orders left unpaid expire after 7 days, with a warning the day before a tr
   const asked = await call("POST", `/billing/orders/${order.id}/transfer`, undefined, brand)
   assert.equal(asked.status, 200)
   assert.ok(asked.data.order.expiresAt)
+  // 다시 신청해도 기한은 늘지 않는다. 늘면 이 요청만 되풀이해 주문을 기한 없이 붙잡아 둘 수 있다.
+  order.expiresAt = new Date(Date.parse(order.expiresAt!) - 3 * day).toISOString()
+  const shortened = order.expiresAt
+  assert.equal((await call("POST", `/billing/orders/${order.id}/transfer`, undefined, brand)).data.order.expiresAt, shortened)
+  order.expiresAt = asked.data.order.expiresAt
   const deadline = Date.parse(expiresAtOf(order))
 
   // 기한 하루 안에 들면 알릴 주문이고, 기한 전에는 취소되지 않는다.

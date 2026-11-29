@@ -150,7 +150,7 @@ export function productOf(kind: string) {
 export const paymentsOf = (database: Database) => (database.payments ??= [])
 
 // 결제를 기다리는 주문은 마지막으로 손댄 때부터 7일 뒤 스스로 취소된다(lib/orderExpiry.ts,
-// 2026-11-22 운영 결정). 주문, 다시 결제 창 열기, 계좌 이체 신청이 기한을 다시 센다.
+// 2026-11-22 운영 결정). 주문, 다시 결제 창 열기, 첫 계좌 이체 신청이 기한을 다시 센다.
 export const orderExpiry = { days: 7, warnHours: 24 }
 export const renewExpiry = (payment: Payment, now = new Date()) => {
   payment.expiresAt = new Date(now.getTime() + orderExpiry.days * 86_400_000).toISOString()
