@@ -53,7 +53,7 @@ export function createRateLimit({
   const buckets = new Map<string, Bucket>()
   limiters.add(buckets)
   // 테이블에서의 한도 이름. 다른 한도와 구분하는 값이다.
-  const name = createHash("sha256").update(`${limit} ${windowMs} ${message}`).digest("hex").slice(0, 16)
+  const name = createHash("sha256").update(`${limit} ${windowMs} ${message} ${label}`).digest("hex").slice(0, 16)
   registry.set(name, { limit, windowMs, message, label, buckets })
   const keyHash = (key: string) => createHash("sha256").update(key).digest("hex")
 

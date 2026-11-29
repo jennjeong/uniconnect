@@ -104,7 +104,7 @@ measurementsRouter.post("/:eventId/pin", async (req, res) => {
   if (page === "staff" && measurement.sponsors.length) throw new HttpError(409, "매장 PIN은 브랜드가 계약서에서 바꿔요.")
   rotatePin(measurement, undefined, page === "group" ? "group" : "brand")
   await saveDatabase()
-  res.json({ metrics: measurement.metrics, report: buildReport(measurement, event, pinsFor(req, measurement, event)) })
+  res.json({ metrics: measurement.metrics, report: reportOf(req, measurement, event) })
 })
 
 // 행사 주인이 QR 스캔 상한을 늘린다. 낯선 사람이 상한을 채워 실제 참가자가 막혔을 때
@@ -117,6 +117,8 @@ measurementsRouter.post("/:eventId/ceiling", async (req, res) => {
   if (!Number.isFinite(scanCeiling(database, measurement))) throw new HttpError(409, "이 행사에는 QR 상한이 없어요.")
   if ((measurement.ceilingRaised ?? 0) >= ceilingRaises) throw new HttpError(409, "상한은 더 늘릴 수 없어요. 운영자에게 문의해 주세요.")
   measurement.ceilingRaised = (measurement.ceilingRaised ?? 0) + 1
+  // 늘린 상한이 같은 날 다시 차면 또 알린다.
+  delete measurement.ceilingFullOn
   await saveDatabase()
   res.json({ metrics: measurement.metrics, report: reportOf(req, measurement, event) })
 })

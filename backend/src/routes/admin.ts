@@ -42,11 +42,14 @@ export async function requireAdmin(req: Request) {
   let operator = given ? operatorFor(getDatabase(), given) : undefined
   if (!operator) {
     const key = clientKey(req)
-    await adminFailures.check(key)
+    // 먼저 세고 맞으면 돌려준다. 확인한 뒤에 세면, 함께 온 틀린 시도들이 하나도 세기 전에
+    // 모두 검사를 지난다.
+    await adminFailures.take(key)
     const expected = config.adminToken
     if (expected && sameSecret(given, expected)) {
       // 맞는 토큰이 닫힌 것은 추측이 아니므로 실패로 세지 않는다. 콘솔을 한 번 열 때
       // 요청이 여러 개라, 세면 열려 있던 탭 하나로 같은 주소의 운영자가 함께 막힌다.
+      await adminFailures.release(key)
       if (tokenClosed(getDatabase())) throw new HttpError(403, "관리자만 쓸 수 있어요.")
       if (request) request.actor = "token"
       return
@@ -56,10 +59,8 @@ export async function requireAdmin(req: Request) {
       await refreshDatabase({ force: true })
       operator = operatorFor(getDatabase(), given)
     }
-    if (!operator) {
-      await adminFailures.hit(key)
-      throw new HttpError(403, "관리자만 쓸 수 있어요.")
-    }
+    if (!operator) throw new HttpError(403, "관리자만 쓸 수 있어요.")
+    await adminFailures.release(key)
   }
   if (request) request.actor = operator.id
 }

@@ -332,7 +332,7 @@ checkInRouter.get("/:code/passes/:pass", async (req, res) => {
   const sql = passSql()
   if (sql) {
     await settleEventCoupons(sql, measurement)
-    const state = await readPass(sql, req.params.code, req.params.pass)
+    const state = await readPass(sql, req.params.code, text(req.params.pass))
     if (!state) throw new HttpError(404, "참여 기록을 찾을 수 없어요. QR을 다시 스캔해 주세요.")
     const coupons = Object.fromEntries(
       couponsOf(measurement).map(({ id }) => {
@@ -445,7 +445,15 @@ async function knownHolder(req: Request, measurement: Measurement) {
 // 행사 한도가 찼으면 그 답(429)을 `full`로 돌려준다. PIN이 맞으면 무시하고, 틀리면 던진다.
 async function reservePin(req: Request, measurement: Measurement) {
   const here = `${clientKey(req)} ${req.params.code}`
-  await pinFailures.take(here)
+  try {
+    await pinFailures.take(here)
+  } catch (error) {
+    // 넘친 요청이 센 것은 돌려준다. PIN을 보지 않고 거절했으므로 틀린 시도가 아니다. 남기면 같은
+    // 주소의 직원 여럿이 맞는 PIN을 한꺼번에 보냈을 때 그 주소가 15분 동안 막힌다. 틀린 추측은
+    // 한도까지 그대로 남는다.
+    await pinFailures.release(here)
+    throw error
+  }
   const known = await knownHolder(req, measurement)
   let full: HttpError | undefined
   try {
@@ -584,6 +592,20 @@ async function recordAtVenue(req: Request, side: ChatSide) {
       throw new HttpError(404, "협찬을 찾을 수 없어요. 화면을 새로 고쳐 주세요.")
     }
   }
+  // PIN을 확인하는 동안 데이터를 새로 읽었을 수 있어 측정과 몫을 다시 찾는다. 옛 것에 기록하면
+  // 기록했다고 답하고 저장되지는 않는다.
+  return countAtVenue(req, side, sponsor?.id)
+}
+
+function findShare(code: string, sponsorId: string | undefined) {
+  const { measurement, event } = measurementFor(code)
+  const sponsor = sponsorId === undefined ? undefined : measurement.sponsors.find((item) => item.id === sponsorId)
+  if (sponsorId !== undefined && !sponsor) throw new HttpError(404, "협찬을 찾을 수 없어요. 화면을 새로 고쳐 주세요.")
+  return { measurement, event, sponsor }
+}
+
+async function countAtVenue(req: Request, side: ChatSide, sponsorId: string | undefined) {
+  const { measurement, event, sponsor } = findShare(String(req.params.code), sponsorId)
   const kind = methodKinds.find((item) => item === req.body?.method)
   if (!kind || !isVenueKind(kind)) throw new HttpError(404, "알 수 없는 협찬 확인 방식이에요.")
   const method = activeMethodsOf(measurement, sponsor).find((item) => item.kind === kind)

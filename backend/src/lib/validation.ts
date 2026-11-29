@@ -151,9 +151,14 @@ export function parseRole(value: unknown): Role {
 }
 
 // 글자나 숫자가 아닌 값(객체, 배열)은 빈 글로 읽는다. String()은 {"toString": 1} 같은 값에서
-// 던져 500이 된다.
+// 던져 500이 된다. NUL 문자는 뺀다. Postgres가 글 값의 NUL을 받지 않아, 남기면 그 값으로 찾는
+// 요청(참가 확인, 쿠폰)이 500이 되고 서버 오류 기록에 쌓인다.
 export const text = (value: unknown) =>
-  typeof value === "string" ? value.trim() : typeof value === "number" || typeof value === "boolean" ? String(value) : ""
+  typeof value === "string"
+    ? value.split("\u0000").join("").trim()
+    : typeof value === "number" || typeof value === "boolean"
+      ? String(value)
+      : ""
 
 // 체크인 페이지에서 참가자에게 묻는 선택 질문 셋. 행사의 상세 리포트에 집계
 // 한다(frontend data/survey.ts와 같아야 하며 lists.sync.test.ts가 검사한다).

@@ -255,7 +255,10 @@ profileRouter.put("/", async (req, res) => {
   const placed = address === before?.address && before?.lat !== undefined
   const place = address && !placed ? await geocode(address) : undefined
   const database = getDatabase()
-  const listing = findListing(database, account) ?? createListing(database, account)
+  // 주소를 찾는 동안 데이터를 새로 읽었을 수 있어 계정을 다시 찾는다. 옛 계정에 소개를 이으면
+  // 저장된 소개에 주인이 없다.
+  const owner = database.accounts.find((item) => item.id === account.id) ?? account
+  const listing = findListing(database, owner) ?? createListing(database, owner)
   Object.assign(listing, rest)
   // 브랜드의 것은 보여 줄 때마다 계산한다.
   if (account.role === "브랜드") {

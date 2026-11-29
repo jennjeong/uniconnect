@@ -35,7 +35,7 @@ export function translate(message: string, lang: Lang): string {
     const match = pattern.exec(message)
     if (!match) continue
     return names.reduce(
-      (text, name, index) => text.replace(`{${name}}`, translate(match[index + 1], lang)),
+      (text, name, index) => text.replace(`{${name}}`, () => translate(match[index + 1], lang)),
       english,
     )
   }

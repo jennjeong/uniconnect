@@ -257,7 +257,7 @@ export function readiness() {
 // 회원의 태그를 다듬는다: 앞뒤 공백 제거, 짧게, 중복 없이, 최대 열 개.
 export function cleanTags(values: unknown) {
   const list = Array.isArray(values) ? values : []
-  return [...new Set(list.map((value) => String(value).trim().slice(0, 20)).filter(Boolean))].slice(0, 10)
+  return [...new Set(list.map((value) => (typeof value === "string" || typeof value === "number" ? String(value) : "").trim().slice(0, 20)).filter(Boolean))].slice(0, 10)
 }
 
 export const tagsOf = (database: Database, accountId: string) => database.adminTags?.[accountId] ?? []

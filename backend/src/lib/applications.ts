@@ -38,16 +38,20 @@ export async function holdApplication(
   const id = randomUUID()
   // 서류를 보관하기 전에 신청부터 남긴다. 그래야 동시에 온 요청이 중복 확인을
   // 지나지 못한다.
-  applicationsOf(database).push({
+  const held: Application = {
     ...fields,
     id,
     document: { file: document.file, name: document.name, size: document.bytes.length },
     ...(membership ? { membership: { file: membership.file, name: membership.name, size: membership.bytes.length } } : {}),
     requestedAt: new Date().toISOString(),
-  })
+  }
+  applicationsOf(database).push(held)
   try {
     await photos().put(applicationFolder(id), document.file, document.bytes)
     if (membership) await photos().put(applicationFolder(id), membership.file, membership.bytes)
+    // 서류를 올리는 동안 데이터를 새로 읽었으면 위에서 남긴 신청이 없다. 그대로 저장하면
+    // 받았다고 답하고 신청은 사라진다.
+    if (!applicationsOf(database).some((application) => application.id === id)) applicationsOf(database).push(held)
     await save()
   } catch (error) {
     const held = applicationsOf(database)

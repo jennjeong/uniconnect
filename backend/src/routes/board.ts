@@ -180,6 +180,12 @@ boardRouter.post("/", async (req, res) => {
 boardRouter.put("/:id", async (req, res) => {
   const { account, post } = ownPost(req)
   const fields = parsePost(account, req.body)
+  // 마감이 지난 글을 마감을 늦춰 다시 여는 것도 열린 글 한도에 든다. 아니면 지난 글을 모아 두었다가
+  // 한꺼번에 열 수 있다.
+  const open = getDatabase().posts.filter((item) => item.accountId === account.id && isOpen(item))
+  if (!isOpen(post) && isOpen({ ...post, ...fields }) && open.length >= maxOpenPosts) {
+    throw new HttpError(409, `열려 있는 모집 글은 ${maxOpenPosts}개까지예요. 다 된 글을 먼저 닫아 주세요.`)
+  }
   delete post.eventId
   Object.assign(post, fields, { updatedAt: new Date().toISOString() })
   await saveDatabase()

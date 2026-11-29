@@ -72,7 +72,11 @@ export const toss = {
     const body = (await response.json().catch(() => null)) as (TossPayment & { message?: string }) | null
     if (!response.ok || !body) {
       console.error(`[billing] confirm ${response.status}: ${body?.message ?? ""}`)
-      if (response.status >= 500 || (response.ok && !body)) throw new HttpError(502, tossUnsure)
+      // 409와 429는 거절이 아니다: 같은 키의 앞 요청을 아직 처리 중이거나 잠시 받지 못한 것이라
+      // 카드가 청구될 수 있다. 거절(402)로 답하면 결제 키를 지워, 청구된 결제를 찾지 못한다.
+      if (response.status >= 500 || response.status === 409 || response.status === 429 || (response.ok && !body)) {
+        throw new HttpError(502, tossUnsure)
+      }
       throw new HttpError(402, body?.message ? `결제를 승인하지 못했어요. ${body.message}` : "결제를 승인하지 못했어요. 다시 시도해 주세요.")
     }
     return body

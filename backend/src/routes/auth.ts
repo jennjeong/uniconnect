@@ -482,7 +482,7 @@ authRouter.post("/login", async (req, res) => {
   // 확인 도중 초기화, 변경, 삭제가 있으면 그쪽이 이기며, 옛 비밀번호로는 더
   // 이상 세션이 열리지 않는다.
   const hashAfter = team ? memberOf(account!, team.member.id)?.passwordHash : account?.passwordHash
-  if (!account || !matches || !samePasswordHash(hashBefore, hashAfter) || !database.accounts.includes(account)) {
+  if (!account || !matches || !samePasswordHash(hashBefore, hashAfter) || !database.accounts.some((item) => item.id === account?.id)) {
     // 운영자를 기다리는 중이면 맞는 비밀번호에 그렇다고 알려 준다.
     const waiting = applicationFor(database, email)
     const hash = waiting?.account?.passwordHash ?? waiting?.member?.passwordHash
@@ -926,6 +926,8 @@ authRouter.post("/email", async (req, res) => {
   // 이메일을 넘기면 대표가 바뀐 것이라, 앞 대표로 받은 단체 확인은 이어지지 않는다.
   // 기다리던 확인 신청과 앞 대표의 서류도 지운다.
   delete account.groupVerified
+  // 앞 대표가 보낸 초대 가운데 아직 쓰지 않은 것도 지운다. 남기면 넘긴 뒤에 그 코드로 신청할 수 있다.
+  delete account.memberInvites
   // 앞 대표가 초대해 합류를 기다리던 공동 관리자 신청도 지운다. 새 대표가 모르는 사람이
   // 운영자 승인으로 들어오지 않게 한다.
   const handedOver = applicationsOf(database).filter(

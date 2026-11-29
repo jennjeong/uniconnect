@@ -5548,6 +5548,54 @@ test("a cancel request left open can't be agreed to once the event is over, an e
   assert.equal((await call("DELETE", `/agreements/${request.id}/cancel`, undefined, brand)).status, 200)
 })
 
+test("odd values are read plainly: tags, text with a NUL, a name with $ in a translated line, and Toss still working on a confirm", async () => {
+  const { cleanTags } = await import("./lib/adminTools.js")
+  const { text } = await import("./lib/validation.js")
+  const { translate } = await import("./lib/i18n.js")
+  const { toss } = await import("./lib/billing.js")
+  // 빠진 태그가 "undefined"나 "null"이라는 태그가 되지 않는다.
+  assert.deepEqual(cleanTags([undefined, null, " 우수 ", "우수", 7, { a: 1 }]), ["우수", "7"])
+  // Postgres가 받지 않는 NUL은 빼고, 글이 아닌 값은 빈 글이다.
+  assert.deepEqual([text("a\u0000b "), text({ toString: 1 }), text(["a"]), text(3), text(undefined)], ["ab", "", "", "3", ""])
+  // 이름의 $'와 $&가 바꿔 넣는 규칙으로 읽히지 않는다.
+  assert.equal(translate("'$' & $&' 주문이 내일 취소돼요", "en"), "Your '$' & $&' order is canceled tomorrow")
+
+  // 승인 요청에 Toss가 409(앞 요청을 처리 중)나 429로 답하면 거절이 아니다. 502로 답해야 결제
+  // 키가 남아, 청구됐을 수 있는 결제를 나중에 확인한다.
+  const realFetch = globalThis.fetch
+  const answer = (status: number) =>
+    (async () => new Response(JSON.stringify({ code: "X", message: "x" }), { status })) as unknown as typeof fetch
+  try {
+    for (const [status, ours] of [[409, 502], [429, 502], [500, 502], [400, 402]] as const) {
+      globalThis.fetch = answer(status)
+      await assert.rejects(toss.confirm("key", "order", 1000), (error: { status?: number }) => error.status === ours, `${status}`)
+    }
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test("a lapsed board post can't be reopened past the open-post limit", async () => {
+  const { addDays, todayInKorea } = await import("./lib/dates.js")
+  const today = todayInKorea()
+  const { token: brand } = await listedMember("reopen@reopen-cafe.kr", "reopen-pass-123", "브랜드")
+  const accountId = (await call("GET", "/auth/me", undefined, brand)).data.account.id as string
+  const body = { title: "공연을 찾아요", body: "시음 부스를 열 공연을 찾아요.", types: ["제품"], deadline: addDays(today, 14) }
+  const old = (await call("POST", "/board", body, brand)).data.post as { id: string }
+  // 마감이 지나 닫혔고, 그 뒤로 다섯 개가 열려 있다.
+  const stored = getDatabase().posts.find((post) => post.id === old.id)!
+  stored.deadline = addDays(today, -1)
+  for (let index = 0; index < 5; index += 1) {
+    getDatabase().posts.push({ ...stored, id: `reopen-${index}`, accountId, deadline: addDays(today, 14) })
+  }
+  assert.equal((await call("PUT", `/board/${old.id}`, body, brand)).status, 409)
+  assert.equal(stored.deadline, addDays(today, -1))
+  // 열린 글이 줄면 다시 열 수 있고, 열려 있는 글은 한도가 차 있어도 고칠 수 있다.
+  getDatabase().posts = getDatabase().posts.filter((post) => post.id !== "reopen-0")
+  assert.equal((await call("PUT", `/board/${old.id}`, body, brand)).status, 200)
+  assert.equal((await call("PUT", `/board/${old.id}`, { ...body, title: "공연을 또 찾아요" }, brand)).status, 200)
+})
+
 test("after the event each side reviews the other, and the reviews show on the listing", async () => {
   const { todayInKorea } = await import("./lib/dates.js")
   type Summary = { count: number; average: number; tags: { tag: string; count: number }[] }

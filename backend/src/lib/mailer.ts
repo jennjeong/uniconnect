@@ -17,6 +17,9 @@ export const mailTransport = {
         ...(key ? { "Idempotency-Key": key } : {}),
       },
       body: JSON.stringify(body),
+      // 답이 오지 않는 연결 하나가 크론 전체(뒤의 일과 백업)를 시간 한도까지 붙잡지 않게 한다.
+      // 끊기면 sendMail이 같은 키로 한 번 더 보낸다.
+      signal: AbortSignal.timeout(mailRetry.timeoutMs),
     }),
 }
 
@@ -25,7 +28,7 @@ export const mailTransport = {
 // 다시 보낸 요청이 409를 받으면 같은 키의 첫 요청을 Resend가 아직 처리하는 중이다
 // (concurrent_idempotent_requests). 실패로 두면 다음 크론이 새 키로 보내 두 통이 갈 수
 // 있으므로, 조금 더 기다려 같은 키로 한 번 더 묻는다. 그때는 첫 요청의 결과가 돌아온다.
-export const mailRetry = { waitMs: 800 }
+export const mailRetry = { waitMs: 800, timeoutMs: 8000 }
 const worthRetrying = (response: Response | undefined) => !response || response.status === 429 || response.status >= 500
 const stillProcessing = (response: Response | undefined) => response?.status === 409
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
