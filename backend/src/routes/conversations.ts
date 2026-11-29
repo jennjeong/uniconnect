@@ -13,7 +13,7 @@ import { requireAccount } from "../middleware/session.js"
 import { getDatabase, refreshDatabase, saveDatabase } from "../store.js"
 import { todayInKorea } from "../lib/dates.js"
 import type { Account, ChatAttachment, ChatSide, Conversation, Database, Meeting } from "../types.js"
-import { writeRouter } from "../middleware/retrying.js"
+import { retrying, writeRouter } from "../middleware/retrying.js"
 
 export const conversationsRouter = writeRouter()
 
@@ -209,12 +209,14 @@ async function waitForChange(res: Response, account: Account, id: string, since:
 // 마지막 메시지까지 읽은 상태로 모든 메시지와 함께 돌려주는 대화다.
 // ?since=(페이지가 보여 주는 내용의 표식)가 있으면 변화가 있을 때까지
 // 기다려 답하므로, 페이지가 새 메시지, 읽음, 수정, 삭제를 바로 알게 된다.
-conversationsRouter.get("/:id", async (req, res) => {
+// 읽음을 저장하므로, 다른 복사본의 쓰기에 밀리면 쓰기 요청처럼 최신 데이터에서 다시 한다.
+conversationsRouter.get("/:id", retrying(async (req, res) => {
   const account = requireAccount(req)
-  findOwn(account, req.params.id)
-  if (typeof req.query.since === "string" && req.query.since) await waitForChange(res, account, req.params.id, req.query.since)
+  const id = String(req.params.id)
+  findOwn(account, id)
+  if (typeof req.query.since === "string" && req.query.since) await waitForChange(res, account, id, req.query.since)
   // 다시 찾는다. 기다리는 동안 데이터를 새로 읽었을 수 있다.
-  const conversation = findOwn(account, req.params.id)
+  const conversation = findOwn(account, id)
   const side = sideOf(account)
   const last = conversation.messages.at(-1)
   if (last && (conversation.readAt[side] ?? "") < last.at) {
@@ -223,7 +225,7 @@ conversationsRouter.get("/:id", async (req, res) => {
     changed(conversation.id)
   }
   res.json({ conversation: view(conversation, side, true), stamp: stampOf(conversation, side) })
-})
+}))
 
 // 사람이 입력하는 속도보다 빠르거나 하루치 대화보다 많으면 폭주다. 메시지마다
 // 상대편에게 메일이 갈 수 있다.

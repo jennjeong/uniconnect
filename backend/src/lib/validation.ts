@@ -150,7 +150,10 @@ export function parseRole(value: unknown): Role {
   throw new HttpError(400, "회원 유형을 선택해 주세요.")
 }
 
-export const text = (value: unknown) => String(value ?? "").trim()
+// 글자나 숫자가 아닌 값(객체, 배열)은 빈 글로 읽는다. String()은 {"toString": 1} 같은 값에서
+// 던져 500이 된다.
+export const text = (value: unknown) =>
+  typeof value === "string" ? value.trim() : typeof value === "number" || typeof value === "boolean" ? String(value) : ""
 
 // 체크인 페이지에서 참가자에게 묻는 선택 질문 셋. 행사의 상세 리포트에 집계
 // 한다(frontend data/survey.ts와 같아야 하며 lists.sync.test.ts가 검사한다).

@@ -5501,6 +5501,53 @@ test("both sides of an accepted proposal keep an agreement, confirm it and prove
   assert.ok(!existsSync(uploadsFolder(request.id)))
 })
 
+test("a cancel request left open can't be agreed to once the event is over, an edit clears what it leaves out, and a field that isn't text is refused", async () => {
+  const { addDays, todayInKorea } = await import("./lib/dates.js")
+  const today = todayInKorea()
+  const group = await signUpMember("stale-cancel@syu.ac.kr", "stale-pass-123")
+  const groupId = getDatabase().accounts.find((account) => account.email === "stale-cancel@syu.ac.kr")!.id
+  const { token: brand, listingId: brandListing } = await listedMember("stale@stale-cafe.kr", "stale-pass-123", "브랜드")
+  const details = {
+    name: "묵힌 공연",
+    date: addDays(today, 5),
+    people: "100",
+    types: ["제품"],
+    kind: "공연",
+    startTime: "18:00",
+    endTime: "20:00",
+    makeup: { years: ["1학년"], majors: "경영" },
+    promo: { spots: ["현수막"], handouts: [], posts: [] },
+    promoAgreed: true,
+  }
+  const created = (await call("POST", "/events", details, group)).data.event
+  assert.deepEqual([created.kind, created.startTime, created.endTime, created.promo.spots], ["공연", "18:00", "20:00", ["현수막"]])
+
+  // 고칠 때 비운 종류, 끝나는 시각, 오는 사람, 홍보 계획은 남지 않는다. 남으면 21:00에 시작해
+  // 20:00에 끝나는 행사가 되고, 뺀 홍보 계획이 새 계약서의 할 일로 들어간다.
+  const edited = await call("PUT", `/events/${created.id}`, { name: "묵힌 공연", date: details.date, people: "100", types: ["제품"], startTime: "21:00" }, group)
+  assert.equal(edited.status, 200)
+  const kept = getDatabase().events[groupId].find((event) => event.id === created.id)!
+  assert.deepEqual([kept.kind, kept.startTime, kept.endTime, kept.makeup, kept.promo], [undefined, "21:00", undefined, undefined, undefined])
+
+  // 글이 와야 할 자리에 객체가 오면 500이 아니라 빈 값으로 읽어 거절한다.
+  const odd = await call("POST", "/events", { ...details, name: { toString: 1 } }, group)
+  assert.equal(odd.status, 400)
+
+  assert.equal((await call("POST", "/proposals", { matchId: brandListing }, group)).status, 201)
+  const request = getDatabase().requests.find((item) => item.fromAccountId === groupId)!
+  await call("POST", `/requests/${request.id}/accept`, undefined, brand)
+  assert.equal((await call("POST", `/agreements/${request.id}/cancel`, { reason: "일정이 겹쳐요" }, group)).status, 200)
+
+  // 브랜드가 답하지 않은 채 행사가 끝났다.
+  kept.date = addDays(today, -1)
+  request.eventDate = kept.date
+  const late = await call("POST", `/agreements/${request.id}/cancel/accept`, undefined, brand)
+  assert.equal(late.status, 409)
+  assert.equal(getDatabase().requests.find((item) => item.id === request.id)!.status, "수락")
+  // 요청은 여전히 거절하거나 거둘 수 있다.
+  assert.equal((await call("DELETE", `/agreements/${request.id}/cancel`, undefined, brand)).status, 200)
+})
+
 test("after the event each side reviews the other, and the reviews show on the listing", async () => {
   const { todayInKorea } = await import("./lib/dates.js")
   type Summary = { count: number; average: number; tags: { tag: string; count: number }[] }

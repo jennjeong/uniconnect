@@ -319,7 +319,12 @@ eventsRouter.put("/:id", async (req, res) => {
 
   const before = { ...event }
   // 수정에서 빠진 항목(이제 하루, 기타 없음, 예산 없음, 장소 없음, 소개나
-  // 패키지 없음)은 지우고 사진은 남긴다.
+  // 패키지 없음, 종류 · 시각 · 오는 사람 · 홍보 계획 없음)은 지우고 사진은 남긴다.
+  delete event.kind
+  delete event.startTime
+  delete event.endTime
+  delete event.makeup
+  delete event.promo
   delete event.endDate
   delete event.typeNote
   delete event.budget
@@ -500,6 +505,8 @@ eventsRouter.post("/:id/photos", async (req, res) => {
   try {
     // 다시 찾는다. 사진이 들어오는 동안 데이터를 새로 읽었을 수 있다.
     const fresh = ownEvent(req).event
+    // 사진이 들어오는 동안 함께 온 요청이 자리를 채웠을 수 있다.
+    if ((fresh.photos?.length ?? 0) >= maxEventPhotos) throw new HttpError(409, `행사 사진은 ${maxEventPhotos}장까지 올릴 수 있어요.`)
     fresh.photos = [...(fresh.photos ?? []), parsed.name]
     await saveDatabase()
     res.status(201).json({ event: fresh })

@@ -226,6 +226,8 @@ proposalsRouter.post("/", async (req, res) => {
   const terms = parseTerms(req.body?.terms, event)
   assertCanOffer(database, account)
   await proposalsPerHour.take(senderKey(req, database, account))
+  // 한도를 세는 동안 함께 온 제안이 먼저 세졌을 수 있어 다시 본다.
+  assertCanOffer(database, account)
 
   // 계정이 있는 단체는 브랜드의 다음 캠페인에 대한 제안을 받은편지함에 받고,
   // 계정이 있는 브랜드는 단체의 다음 행사에 대한 제안을 받는다. 거절된 것은

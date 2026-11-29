@@ -37,7 +37,7 @@ import { carriers, text } from "../lib/validation.js"
 import { requireAccount } from "../middleware/session.js"
 import { getDatabase, saveDatabase } from "../store.js"
 import type { AgreementItem, Database, SnsPost } from "../types.js"
-import { writeRouter } from "../middleware/retrying.js"
+import { retrying, writeRouter } from "../middleware/retrying.js"
 
 export const agreementsRouter = writeRouter()
 
@@ -184,7 +184,9 @@ agreementsRouter.get("/templates", (req, res) => {
   res.json(templatesView())
 })
 
-agreementsRouter.get("/:id", async (req, res) => {
+// 처음 열 때 계약서와 측정을 만들어 저장하므로, 다른 복사본의 쓰기에 밀리면 쓰기 요청처럼
+// 최신 데이터에서 다시 한다.
+agreementsRouter.get("/:id", retrying(async (req, res) => {
   const { database, proposal, side } = opened(req)
   const { agreement, created } = agreementFor(database, proposal)
   // 행사의 목표가 여기 보이므로, 행사를 열 때처럼 측정을 처음에 만든다.
@@ -192,7 +194,7 @@ agreementsRouter.get("/:id", async (req, res) => {
   const measured = sponsored ? ensureMeasurement(database, sponsored.owner.id, sponsored.event).created : false
   if (created || measured) await saveDatabase()
   res.json({ agreement: agreementView(database, agreement, proposal, side) })
-})
+}))
 
 // 양쪽이 각자 할 일을 쓴다. 유지한 항목은 증빙도 유지하고, 어떤 변경이든
 // 양쪽이 다시 확정하게 한다.
@@ -574,6 +576,9 @@ agreementsRouter.post("/:id/cancel/accept", async (req, res) => {
   const { agreement } = agreementFor(database, proposal)
   if (!agreement.cancel) throw new HttpError(409, "협찬 취소 요청이 없어요.")
   if (agreement.cancel.by === side) throw new HttpError(409, "상대가 동의해야 협찬이 취소돼요.")
+  // 행사가 끝난 뒤에는 요청할 수 없듯 동의할 수도 없다. 묵혀 둔 요청에 뒤늦게 동의해 끝난
+  // 협찬의 결과와 받은 후기를 지우지 못하게 한다. 요청은 거절하거나 거둘 수 있다.
+  if (eventOver(database, proposal)) throw new HttpError(409, "끝난 행사의 협찬은 취소할 수 없어요.")
   const now = new Date().toISOString()
   agreement.cancel.canceledAt = now
   agreement.updatedAt = now
@@ -803,6 +808,8 @@ agreementsRouter.post("/:id/items/:itemId/photos", async (req, res) => {
   try {
     // 다시 찾는다. 사진이 들어오는 동안 데이터를 새로 읽었을 수 있다.
     const fresh = ownItem(getDatabase(), proposal, req.params.itemId, side)
+    // 사진이 들어오는 동안 함께 온 요청이 자리를 채웠을 수 있다.
+    if (fresh.item.photos.length >= agreementLimits.photos) throw new HttpError(409, "사진은 할 일마다 3장까지 올릴 수 있어요.")
     fresh.item.photos.push(photo)
     fresh.agreement.updatedAt = new Date().toISOString()
     await saveDatabase()
