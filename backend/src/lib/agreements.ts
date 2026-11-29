@@ -514,6 +514,8 @@ export function agreementView(database: Database, agreement: Agreement, proposal
       ...(mine ? { mine: publicReview(mine) } : {}),
       ...(theirs ? { theirs: publicReview(theirs) } : {}),
     },
+    // 행사가 끝났는지. 끝난 뒤에는 취소를 요청하지도, 남은 요청에 동의하지도 못한다.
+    eventOver: eventOver(database, proposal),
     cancelable:
       !proposal.canceled &&
       !agreement.cancel &&

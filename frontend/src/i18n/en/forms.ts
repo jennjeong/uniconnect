@@ -1349,6 +1349,10 @@ const en: Record<string, string> = {
   // 계약서의 다음 할 일과 행사 전 점검
   "상대가 협찬 취소를 요청했어요. 동의하거나 거절해 주세요.": "The other side asked to call off the sponsorship. Agree or decline it.",
   "상대가 취소 요청에 답해야 해요.": "The other side needs to answer your cancel request.",
+  "행사가 끝나 상대의 협찬 취소 요청은 거절만 할 수 있어요.": "The event is over, so the other side's cancel request can only be declined.",
+  "행사가 끝나 협찬을 취소할 수 없어요. 취소 요청을 거둬 주세요.": "The event is over, so the sponsorship can't be called off. Withdraw your cancel request.",
+  "행사가 끝나 이 협찬은 취소할 수 없어요. 요청을 거둬 주세요.": "The event is over, so this sponsorship can't be called off. Withdraw the request.",
+  "행사가 끝나 이 협찬은 취소할 수 없어요. 요청을 거절해 주세요.": "The event is over, so this sponsorship can't be called off. Decline the request.",
   "행사가 {dday}예요. 행사 전 점검을 확인해 주세요.": "The event is {dday}. Go through the pre-event check.",
   "행사가 끝났다면 상대에게 후기를 남겨 주세요.": "Once the event is over, leave the other side a review.",
   "지금 남은 할 일이 없어요.": "Nothing left to do right now.",

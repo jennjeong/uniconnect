@@ -35,9 +35,21 @@ export function AgreementStatus({ agreement }: { agreement: Agreement }) {
     ? []
     : [
         ...(cancelAsked && cancelAsked !== side
-          ? [{ who: "me" as const, text: t("상대가 협찬 취소를 요청했어요. 동의하거나 거절해 주세요."), href: "#agreement-cancel-title" }]
+          ? [
+              {
+                who: "me" as const,
+                text: agreement.eventOver
+                  ? t("행사가 끝나 상대의 협찬 취소 요청은 거절만 할 수 있어요.")
+                  : t("상대가 협찬 취소를 요청했어요. 동의하거나 거절해 주세요."),
+                href: "#agreement-cancel-title",
+              },
+            ]
           : []),
-        ...(cancelAsked === side && otherMember ? [{ who: "them" as const, text: t("상대가 취소 요청에 답해야 해요.") }] : []),
+        ...(cancelAsked === side && agreement.eventOver
+          ? [{ who: "me" as const, text: t("행사가 끝나 협찬을 취소할 수 없어요. 취소 요청을 거둬 주세요."), href: "#agreement-cancel-title" }]
+          : cancelAsked === side && otherMember
+            ? [{ who: "them" as const, text: t("상대가 취소 요청에 답해야 해요.") }]
+            : []),
         ...(!mine
           ? [
               {

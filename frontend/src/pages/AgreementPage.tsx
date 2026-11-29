@@ -736,7 +736,8 @@ function ReviewPanel({
 
 // 협찬 취소: 한쪽이 이유를 밝혀 요청하면 상대가 동의하거나 거절하고, 요청한
 // 쪽은 거둘 수 있다. 취소되면 사라지며, 이쪽이 요청할 수 없는 경우(행사 뒤나
-// 데모 계정)에는 요청된 것이 없으면 보이지 않는다.
+// 데모 계정)에는 요청된 것이 없으면 보이지 않는다. 행사가 끝난 뒤 남은 요청은
+// 거절하거나 거둘 수만 있다(서버가 동의를 409로 막는다).
 function CancelPanel({
   agreement,
   busy,
@@ -768,10 +769,21 @@ function CancelPanel({
               : t("{name}에서 협찬 취소를 요청했어요.", { name: partner.name })}
           </p>
           <p className="field-hint">{t("이유: {reason}", { reason: cancel.reason })}</p>
+          {agreement.eventOver && (
+            <p className="field-hint">
+              {cancel.by === agreement.side
+                ? t("행사가 끝나 이 협찬은 취소할 수 없어요. 요청을 거둬 주세요.")
+                : t("행사가 끝나 이 협찬은 취소할 수 없어요. 요청을 거절해 주세요.")}
+            </p>
+          )}
           <div className="agreement-cancel-actions">
             {cancel.by === agreement.side ? (
               <button className="cancel-button" disabled={busy} onClick={onDrop} type="button">
                 {t("요청 거두기")}
+              </button>
+            ) : agreement.eventOver ? (
+              <button className="cancel-button" disabled={busy} onClick={onDrop} type="button">
+                {t("거절하기")}
               </button>
             ) : agreeing ? (
               <>
