@@ -8,7 +8,14 @@ const isProduction = process.env.NODE_ENV === "production"
 // 수 있다(devCode). 그러면 누구나 아무 주소로 가입할 수 있으므로,
 // EXPOSE_EMAIL_CODES=true가 아니면 꺼 둔다. `npm run dev`는 backend/dev.env로
 // 켠다.
-export const emailCodesExposed = (env: NodeJS.ProcessEnv) => env.EXPOSE_EMAIL_CODES === "true"
+// 운영(NODE_ENV=production)에서는 메일이 연결돼 있으면(RESEND_API_KEY와 MAIL_FROM)
+// 이 값이 켜져 있어도 코드를 내보내지 않는다. 메일이 되는데 실수로 켜 두면 누구나 아무
+// 주소의 코드를 받아 그 계정으로 가입하거나 가로챌 수 있기 때문이다. 메일이 아직 없는 운영
+// 에서는 가입이 멈추지 않도록 전처럼 내보낸다. 이 경로는 app.ts가 아니라 vercel.ts라 index.ts의
+// 경고가 뜨지 않으므로, 코드 자체에서 막는다.
+export const emailCodesExposed = (env: NodeJS.ProcessEnv) =>
+  env.EXPOSE_EMAIL_CODES === "true" &&
+  (env.NODE_ENV !== "production" || !(env.RESEND_API_KEY && env.MAIL_FROM))
 
 // 프록시나 호스팅 플랫폼의 로드 밸런서 뒤에서는 Express가 X-Forwarded-For를
 // 믿지 않으면 req.ip가 프록시가 된다. "true", 홉 수, 주소 중에서 정한다.

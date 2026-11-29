@@ -138,6 +138,14 @@ export function createApp({ loaded }: { loaded?: () => Promise<void> } = {}) {
     next()
   })
 
+  // API 응답은 개인 정보(내 이메일·전화·사업자번호, 결제 내역)를 담으므로 캐시에 남기지
+  // 않는다. 공유 컴퓨터의 브라우저 뒤로 가기나 디스크 캐시로 다음 사람이 보지 못하게 한다.
+  // 사진·기획안 같은 파일 경로는 핸들러에서 자기 Cache-Control을 더 뒤에 넣어 이를 덮는다.
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store")
+    next()
+  })
+
   // 대화에서 보낸 파일(base64로 된 2MB 이하의 PDF)은 나머지보다 큰 본문이
   // 필요하므로 여기서 먼저 파싱한다.
   app.use("/api/conversations/:id/attachments", jsonBody("3mb"))

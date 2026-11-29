@@ -3631,11 +3631,26 @@ test("the old global measurement moves to the busking day's own", async () => {
   assert.equal("metrics" in upgraded || "report" in upgraded || "metricLog" in upgraded, false)
 })
 
-test("sign-up codes stay off the response unless turned on", () => {
+test("sign-up codes stay off the response unless turned on, and never in production once mail is connected", () => {
   assert.equal(emailCodesExposed({}), false)
   assert.equal(emailCodesExposed({ NODE_ENV: "development" }), false)
   assert.equal(emailCodesExposed({ EXPOSE_EMAIL_CODES: "false" }), false)
   assert.equal(emailCodesExposed({ EXPOSE_EMAIL_CODES: "true" }), true)
+  // 운영에서 메일이 연결돼 있으면, 켜 둬도 코드를 내보내지 않는다(실수로 켜 둔 경우 가로채기 방지).
+  assert.equal(
+    emailCodesExposed({ EXPOSE_EMAIL_CODES: "true", NODE_ENV: "production", RESEND_API_KEY: "re_x", MAIL_FROM: "uniconnect <no-reply@uniconnectkr.com>" }),
+    false,
+  )
+  // 메일이 아직 없는 운영에서는 가입이 멈추지 않도록 전처럼 내보낸다.
+  assert.equal(emailCodesExposed({ EXPOSE_EMAIL_CODES: "true", NODE_ENV: "production" }), true)
+  assert.equal(emailCodesExposed({ EXPOSE_EMAIL_CODES: "true", NODE_ENV: "production", RESEND_API_KEY: "re_x" }), true)
+})
+
+test("an API response is not stored in a shared cache", async () => {
+  assert.equal((await fetch(`${baseUrl}/health`)).headers.get("cache-control"), "no-store")
+  const token = await login("학생단체")
+  const me = await fetch(`${baseUrl}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+  assert.equal(me.headers.get("cache-control"), "no-store")
 })
 
 // 테스트를 위해 가입해 로그인한 회원과 그 토큰이다. 브랜드를 요청하지
