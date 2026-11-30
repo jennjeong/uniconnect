@@ -878,7 +878,7 @@ function ValuePanel({
     <section aria-labelledby="value-title" className="agreement-section value-panel">
       <h2 id="value-title">
         {t("협찬액")}
-        {!editing && !canceled && (
+        {!editing && !canceled && !agreement.eventOver && (
           <button className="subtle-link" onClick={open} type="button">
             <Icon name="edit" size={14} /> {value ? t("고치기") : t("적기")}
           </button>
@@ -1853,9 +1853,13 @@ export function AgreementPage({
           {!canceledAt && (
             <>
               <div className="agreement-footer">
-                <button className="cancel-button" onClick={() => setEditing(true)} type="button">
-                  <Icon name="edit" size={14} /> {t("할 일 고치기")}
-                </button>
+                {agreement.eventOver ? (
+                  <p className="field-hint">{t("행사가 끝나 할 일과 협찬액은 더 고칠 수 없어요. 완료 표시와 증빙은 계속 올릴 수 있어요.")}</p>
+                ) : (
+                  <button className="cancel-button" onClick={() => setEditing(true)} type="button">
+                    <Icon name="edit" size={14} /> {t("할 일 고치기")}
+                  </button>
+                )}
                 <p className="field-hint">{t("사진에 다른 사람의 얼굴이 나오면 동의를 받고 올려 주세요.")}</p>
               </div>
               <ReviewPanel
