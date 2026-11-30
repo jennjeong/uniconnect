@@ -117,6 +117,10 @@ const en: Record<string, string> = {
   "가입한 이메일을 입력해 주세요.": "Enter the email you signed up with.",
   "6자리 인증번호를 입력해 주세요.": "Enter the 6-digit code.",
   "비밀번호 찾기": "Reset Password",
+  "행사가 끝나 할 일과 협찬액은 더 고칠 수 없어요. 완료 표시와 증빙은 계속 올릴 수 있어요.":
+    "The event is over, so the tasks and the sponsorship value can no longer be changed. You can still mark tasks done and add proof.",
+  "함께 관리하는 사람(공동 관리자)은 여기서 찾을 수 없어요. 대표에게 다시 초대해 달라고 해 주세요.":
+    "Co-admins can't reset a password here. Ask the account owner to invite you again.",
   "가입한 이메일로 인증번호를 보내 드려요. 새 비밀번호를 정하면 다른 기기에서는 로그아웃돼요.":
     "We'll email a code to the address you signed up with. Setting a new password logs you out on other devices.",
   "가입한 이메일": "Email you signed up with",

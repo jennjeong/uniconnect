@@ -36,7 +36,7 @@ export function ContractClauses({
     <section aria-labelledby="agreement-clauses-title" className="agreement-section contract-clauses">
       <h2 id="agreement-clauses-title">
         {t("협찬 형태별 표준 조항")}
-        {!editing && !canceled && (
+        {!editing && !canceled && !agreement.eventOver && (
           <button className="subtle-link" onClick={open} type="button">
             <Icon name="edit" size={14} /> {clauses.length ? t("형태 바꾸기") : t("형태 고르기")}
           </button>

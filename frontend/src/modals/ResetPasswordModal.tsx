@@ -106,6 +106,7 @@ export function ResetPasswordModal({
           <p className="auth-lead">
             {t("가입한 이메일로 인증번호를 보내 드려요. 새 비밀번호를 정하면 다른 기기에서는 로그아웃돼요.")}
           </p>
+          <p className="field-hint">{t("함께 관리하는 사람(공동 관리자)은 여기서 찾을 수 없어요. 대표에게 다시 초대해 달라고 해 주세요.")}</p>
           <div className="field-group">
             <label htmlFor="reset-email">{t("가입한 이메일")}</label>
             <div className="field-with-action">
