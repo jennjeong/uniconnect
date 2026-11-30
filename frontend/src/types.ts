@@ -232,6 +232,8 @@ export type Agreement = {
   // 데모 계정은 요청할 수 없다.
   cancel?: { by: ChatSide; reason: string; requestedAt: string; canceledAt?: string }
   cancelable: boolean
+  // 행사의 마지막 날이 지났는지. 끝난 뒤에는 남은 취소 요청에 동의할 수 없다(거절과 거두기는 된다).
+  eventOver: boolean
   // 협찬의 가치. 현금과 현물이며, 적은 뒤에만 있다.
   value?: { cash: number; inKind: number }
 }

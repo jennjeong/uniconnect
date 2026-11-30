@@ -5556,6 +5556,8 @@ test("a cancel request left open can't be agreed to once the event is over, an e
   // 브랜드가 답하지 않은 채 행사가 끝났다.
   kept.date = addDays(today, -1)
   request.eventDate = kept.date
+  // 화면은 이것을 보고 동의 버튼을 숨긴다.
+  assert.equal((await call("GET", `/agreements/${request.id}`, undefined, brand)).data.agreement.eventOver, true)
   const late = await call("POST", `/agreements/${request.id}/cancel/accept`, undefined, brand)
   assert.equal(late.status, 409)
   assert.equal(getDatabase().requests.find((item) => item.id === request.id)!.status, "수락")

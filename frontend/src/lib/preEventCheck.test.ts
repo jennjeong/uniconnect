@@ -10,7 +10,7 @@ const base = (extra: Partial<Agreement> = {}): Agreement =>
     group: { name: "동아리", member: true }, brand: { name: "카페", member: true },
     confirmed: { group: "2026-11-01T00:00:00Z", brand: "2026-11-02T00:00:00Z" },
     event: { id: "e", owner: "group", started: false }, items: [], gives: "", createdAt: "", updatedAt: "",
-    review: { open: false, canWrite: true, canReply: false }, cancelable: true,
+    review: { open: false, canWrite: true, canReply: false }, cancelable: true, eventOver: false,
     fee: { rate: 0.15, exempt: false, amount: 0, paid: 0, due: 0, needsValue: false },
     measure: {
       code: "c1", counts: {} as Agreement["measure"] extends infer M ? (M extends { counts: infer C } ? C : never) : never,
