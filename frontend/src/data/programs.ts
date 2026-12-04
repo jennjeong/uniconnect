@@ -82,6 +82,6 @@ export function exampleProgramReport(month: string): ProgramReport {
       { ...row, groupId: "example-a", name: "가온대 축제기획단", school: "가온대학교", campaignId: "example-a", eventName: "가온 봄 축제 시음", date: `${month}-20`, state: "행사 완료", itemsDone: 3, proofs: 5, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300 },
       { ...row, groupId: "example-b", name: "누리대 밴드 동아리", school: "누리대학교", campaignId: "example-b", eventName: "정기 공연 시음", date: `${month}-24`, state: "계약 확인", itemsDone: 1, proofs: 1, scans: 0, coupons: 0, visits: 0, sales: 0, venue: 0 },
     ],
-    totals: { sent: 3, accepted: 2, confirmed: 2, finished: 1, itemsDone: 4, itemsTotal: 6, proofs: 6, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300, cost: 4_500_000, costPerVisit: 32_609 },
+    totals: { sent: 3, accepted: 2, confirmed: 2, finished: 1, itemsDone: 4, itemsTotal: 6, proofs: 6, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300, cost: 3_900_000, costPerVisit: 28_261 },
   }
 }

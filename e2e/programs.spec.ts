@@ -10,13 +10,14 @@ test("a visitor sees an example campus campaign with its quote", async ({ page }
   await page.getByRole("button", { name: /신제품 캠퍼스 시음/ }).click()
   await expect(page).toHaveURL(/\/programs\/example$/)
   const quote = page.getByRole("region", { name: "견적" })
-  await expect(quote).toContainText("1,650,000원")
+  await expect(quote).toContainText("990,000원")
+  await expect(quote).toContainText("495,000원")
   await expect(quote).toContainText("uniconnect는 받지 않아요")
-  await expect(page.getByRole("button", { name: "운영비 결제하기" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "계약금 결제하기" })).toHaveCount(0)
 
   // 통합 보고(#403): 합계와 학교별 결과, 같은 숫자의 CSV.
   const results = page.getByRole("region", { name: "결과 보고" })
-  await expect(results).toContainText("32,609원")
+  await expect(results).toContainText("28,261원")
   await expect(results.getByRole("region", { name: "학교별 결과" })).toContainText("가온대 축제기획단")
   const [download] = await Promise.all([page.waitForEvent("download"), results.getByRole("button", { name: "CSV 내려받기" }).click()])
   expect(download.suggestedFilename()).toMatch(/^uniconnect-campaign-sample-.*\.csv$/)
@@ -52,7 +53,7 @@ test("a member brand requests a campus campaign, gets a quote and can withdraw b
   await page.reload()
   await expect(page.getByRole("list", { name: "진행 단계" }).locator("[aria-current=step]")).toHaveText("결제 대기")
   await expect(page.getByRole("region", { name: "견적" })).toContainText("990,000원")
-  await expect(page.getByRole("button", { name: "운영비 결제하기" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "계약금 결제하기" })).toBeVisible()
 
   await page.getByRole("button", { name: "요청 거두기" }).click()
   await expect(page.getByText("캠페인 요청을 거뒀어요.")).toBeVisible()
@@ -71,7 +72,7 @@ test("a brand picks candidate schools the operators chose and proposes to them, 
     headers: brand.headers,
   })
   const id = ((await created.json()) as { program: { id: string } }).program.id
-  expect((await request.put(`/api/admin/programs/${id}/quote`, { data: { fee: 100_000 }, headers: admin })).status()).toBe(200)
+  expect((await request.put(`/api/admin/programs/${id}/quote`, { data: { fee: 600_000 }, headers: admin })).status()).toBe(200)
   const order = (await (await request.post("/api/billing/orders", { data: { kind: "program", targetId: id }, headers: brand.headers })).json()) as { order: { id: string } }
   expect((await request.post(`/api/admin/payments/${order.order.id}/paid`, { headers: admin })).status()).toBe(200)
   const options = (await (await request.get(`/api/admin/programs/${id}/groups?q=${encodeURIComponent("섭외 밴드")}`, { headers: admin })).json()) as { groups: { id: string }[] }

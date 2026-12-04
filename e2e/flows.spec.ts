@@ -2348,7 +2348,7 @@ test("the account button opens a small panel with 내 정보 and 로그아웃", 
   await expect(page).toHaveURL(/\/$/)
 })
 
-test("every sponsorship on 성과 분석 has its detailed report, and 요금제 보기 opens the plans in place", async ({ page, request }) => {
+test("every sponsorship on 성과 분석 has its detailed report", async ({ page }) => {
   await page.goto("/analytics?role=브랜드")
   const rows = page.locator(".analytics-table .analytics-row:not(.head)")
   // count()는 기다리지 않으므로 행이 도착하기를 기다린 뒤에 센다.
@@ -2360,14 +2360,6 @@ test("every sponsorship on 성과 분석 has its detailed report, and 요금제 
   await expect(page).toHaveURL(/\/insights\/[^/]+$/)
   await expect(page.getByText("화면에서 보는 숫자 너머의 리포트")).toBeVisible()
   await expect(page.getByRole("button", { name: "로그인하고 리포트 보기" })).toBeVisible()
-
-  const brand = await signUpMember(request, "브랜드", "e2e-plan@plan-cafe.kr", "요금제 카페")
-  await page.evaluate((value) => localStorage.setItem("uniconnect-token", value), brand.token)
-  await page.goto("/analytics")
-  await page.getByRole("button", { name: "요금제 보기" }).click()
-  const plans = page.getByRole("dialog", { name: "요금제 고르기" })
-  await expect(plans.getByRole("button", { name: "Growth 시작하기" })).toBeVisible()
-  expect((await request.delete("/api/auth/account", { data: { password: "e2e-pass-123" }, headers: brand.headers })).status()).toBe(204)
 })
 
 test("a group's profile shows a brand the deal in three boxes", async ({ page }) => {
@@ -2471,33 +2463,25 @@ test("the detailed report: the demo's open from 성과 분석, and a member's is
   }
 })
 
-test("a brand sees its plan in 내 정보 and asks to start Growth", async ({ page, request }) => {
+test("a brand's 내 정보 says sponsorship is free and points to the operation pass and campaigns", async ({ page, request }) => {
   const brand = await signUpMember(request, "브랜드", "e2e-plan@plan-cafe.kr", "요금제 카페")
   await page.addInitScript((value) => localStorage.setItem("uniconnect-token", value), brand.token)
   await page.goto("/me")
-  const card = page.getByRole("region", { name: "요금제" })
-  await expect(card).toContainText("무료 요금제 · 이번 달 협찬 제안 0/5건")
-  await expect(card).toContainText("협찬 제안 제한 없음")
-  await card.getByRole("button", { name: "Growth 시작하기" }).click()
-  const pay = page.getByRole("dialog", { name: "Growth 결제" })
-  await expect(pay).toContainText("249,000원")
-  await pay.getByText("결제 내용을 확인했고").click()
-  await pay.getByRole("button", { name: "계좌 입금으로 요청하기" }).click()
-  await expect(page.getByText("계좌 입금을 요청했어요. 입금이 확인되면 Growth가 시작돼요.")).toBeVisible()
+  const card = page.getByRole("region", { name: "요금" })
+  await expect(card).toContainText("협찬 매칭과 확정은 0원이에요.")
+  await expect(card).toContainText("행사 운영권은 양쪽이 계약서를 확인한 뒤")
+  await expect(card.getByRole("button", { name: "Growth 시작하기" })).toHaveCount(0)
   expect((await request.delete("/api/auth/account", { data: { password: "e2e-pass-123" }, headers: brand.headers })).status()).toBe(204)
 })
 
-test("the demo brand's 내 정보 shows its plan and payments; without test keys it can't pay", async ({ page }) => {
+test("the demo brand's 내 정보 shows the pricing note and its payments", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "로그인", exact: true }).first().click()
   const dialog = page.getByRole("dialog", { name: "로그인" })
   await dialog.getByRole("button", { name: /오후의 커피/ }).click()
   await expect(dialog).toBeHidden()
   await page.goto("/me")
-  const card = page.getByRole("region", { name: "요금제" })
-  await expect(card).toContainText("무료 요금제")
-  await expect(card.getByRole("button", { name: "Growth 시작하기" })).toBeDisabled()
-  await expect(card).toContainText("데모 계정은 테스트 결제로만 시연할 수 있어요.")
+  await expect(page.getByRole("region", { name: "요금" })).toContainText("협찬 매칭과 확정은 0원이에요.")
   await page.getByRole("button", { name: "결제 내역" }).click()
   await expect(page.getByRole("dialog", { name: "결제 내역" })).toBeVisible()
 })
@@ -2675,16 +2659,19 @@ test("a search box's X empties it and shows everything again", async ({ page }) 
   await expect(page.locator(".work-card")).toHaveCount(all)
 })
 
-test("a visitor compares the plans, and a plan still to come names no price", async ({ page }) => {
+test("a visitor compares the plans: free sponsorship, the operation pass still to come, and campaigns", async ({ page }) => {
   await page.goto("/plans")
-  const growth = page.locator(".plan-option", { hasText: "Growth" })
-  await expect(growth.getByText("249,000원 / 30일")).toBeVisible()
-  await expect(growth.getByText("부가세 포함 273,900원")).toBeVisible()
-  const local = page.locator(".plan-option", { hasText: "Local" })
-  await expect(local.getByText("준비 중")).toBeVisible()
-  await expect(local).not.toContainText("원")
   await expect(page.locator(".plan-option")).toHaveCount(3)
-  await growth.getByRole("button", { name: "회원가입" }).click()
+  const basic = page.locator(".plan-option", { hasText: "기본 협찬" })
+  await expect(basic.getByText("0원", { exact: true })).toBeVisible()
+  const pass = page.locator(".plan-option", { hasText: "행사 운영권" })
+  await expect(pass.getByText("준비 중")).toBeVisible()
+  await expect(pass.getByText("19,000원 / 건")).toBeVisible()
+  await expect(pass.getByText("부가세 포함 20,900원")).toBeVisible()
+  const campaign = page.locator(".plan-option", { hasText: "캠퍼스 캠페인" })
+  await expect(campaign.getByText("600,000원부터 / 회")).toBeVisible()
+  await expect(page.locator(".plan-option", { hasText: "Growth" })).toHaveCount(0)
+  await basic.getByRole("button", { name: "회원가입" }).click()
   await expect(page.getByRole("dialog")).toBeVisible()
 })
 
@@ -2731,34 +2718,6 @@ test("an operator gives a reason when suspending", async ({ page, request }) => 
   await page.getByRole("button", { name: "정지할게요" }).click()
   await expect(page.getByRole("button", { name: "정지 풀기" })).toBeVisible()
   expect(member.token).toBeTruthy()
-})
-
-test("a brand sees Campus Local only once it's on sale, and runs its coupon from 내 정보", async ({ page, request }) => {
-  const brand = await signUpMember(request, "브랜드", "e2e-local@local-cafe.kr", "로컬 카페")
-  await page.addInitScript((token) => localStorage.setItem("uniconnect-token", token), brand.token)
-  await page.goto("/me")
-  await expect(page.getByRole("button", { name: "Growth 시작하기" })).toBeVisible()
-  await expect(page.getByText("Campus Local")).toHaveCount(0)
-
-  const campaign = {
-    code: "local-code",
-    store: "로컬 카페",
-    title: "아메리카노 500원 할인",
-    staffPin: "123456",
-    pinMissesToday: 0,
-    open: true,
-    couponDays: 7,
-    totals: { scans: 10, coupons: 5, visits: 2 },
-  }
-  const info = { onSale: true, price: 79000, priceWithVat: 86900, days: 30, until: "2099-12-31", includedInGrowth: false, campaign }
-  await page.route("**/api/local", (route) => route.fulfill({ json: info }))
-  await page.route("**/api/local/report*", (route) =>
-    route.fulfill({ json: { month: "2026-11", months: ["2026-11"], scans: 10, coupons: 5, visits: 2, couponRate: 50, visitRate: 40 } }),
-  )
-  await page.reload()
-  await expect(page.getByText("아메리카노 500원 할인")).toBeVisible()
-  await expect(page.getByRole("button", { name: "Campus Local 30일 연장하기" })).toBeVisible()
-  await expect(page.getByRole("region", { name: "월간 리포트" })).toContainText("40%")
 })
 
 test("a member sees what a Local refund returns, and isn't asked to press again when it may have gone", async ({ page, request }) => {
