@@ -1022,6 +1022,24 @@ const en: Record<string, string> = {
   "이 행사에는 QR 상한이 없어요.": "This event has no QR limit.",
   "상한은 더 늘릴 수 없어요. 운영자에게 문의해 주세요.": "The limit can't go higher. Please contact the operators.",
   "운영 정책에 따라 멈춘 계정이라 현장 기록을 받을 수 없어요.": "This account is suspended under our policy, so venue records can't be taken.",
+  // 2026-12 요금 개편 (lib/operationPass.ts, lib/programs.ts, lib/pro.ts, lib/ads.ts)
+  "Growth는 더 이상 팔지 않아요. 협찬 제안은 요금 없이 제한 없이 보낼 수 있어요.": "Growth is no longer sold. Proposals are free and unlimited.",
+  "상단 광고는 더 이상 팔지 않아요.": "Top ads are no longer sold.",
+  "캠퍼스는 한 회에 {name}곳까지예요.": "A campaign covers up to {name} campuses.",
+  "운영비는 60만 원부터 1억 원까지예요.": "The operating fee is from ₩600,000 to ₩100,000,000.",
+  "리포트 검수를 마친 캠페인의 잔금만 결제할 수 있어요.": "The balance can be paid once the campaign's report has been reviewed.",
+  "잔금을 이미 냈어요.": "The balance has already been paid.",
+  "낼 잔금이 없어요.": "There's no balance to pay.",
+  "캠퍼스 캠페인 계약금 · {name}": "Campus campaign deposit · {name}",
+  "캠퍼스 캠페인 잔금 · {name}": "Campus campaign balance · {name}",
+  "행사 운영권은 매장·브랜드 계정이 결제해요.": "The event operation pass is paid for by the shop or brand account.",
+  "계약서를 찾을 수 없어요.": "The agreement wasn't found.",
+  "취소된 협찬이에요.": "This sponsorship was canceled.",
+  "데모 계정은 운영권 없이 써 볼 수 있어요.": "Demo accounts can try it without a pass.",
+  "양쪽이 계약서를 확인한 뒤에 운영권을 살 수 있어요.": "The pass can be bought once both sides have confirmed the agreement.",
+  "행사가 시작하기 전에만 운영권을 살 수 있어요.": "The pass can be bought only before the event starts.",
+  "이 협찬의 운영권을 이미 샀어요.": "The pass for this sponsorship has already been bought.",
+  "행사 운영권 · {name}": "Event operation pass · {name}",
 }
 
 export default en

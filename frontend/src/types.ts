@@ -213,6 +213,17 @@ export type Agreement = {
   // 마지막으로 확정한 방식(있으면 이쪽이 집계된다), 현장에서 센 값, 그리고
   // 행사에 측정이 생긴 뒤 이쪽이 확인하는 방식이 있을 때 이쪽의 현장 페이지와
   // PIN.
+  // 행사 운영권(backend lib/operationPass.ts). 판매를 열기 전이고 잠긴 적도 없으면 없다.
+  pass?: {
+    price: number
+    priceWithVat: number
+    paid: boolean
+    // 운영권을 사기 전이라 쿠폰, 매장 방문 확인, 상세 리포트를 쓰지 않는다.
+    locked: boolean
+    transferRequested: boolean
+    // 브랜드가 지금 살 수 있다.
+    canBuy: boolean
+  }
   measure?: {
     code: string
     methods: MeasureMethod[]
@@ -239,7 +250,8 @@ export type Agreement = {
 }
 
 // 브랜드가 플랫폼에 내는 돈 (backend lib/billing.ts).
-export type PaymentKind = "fee" | "report" | "pro" | "ad" | "local" | "program"
+// pass는 행사 운영권, program은 캠퍼스 캠페인 계약금, programBalance는 잔금이다. 나머지는 판매를 마친 상품이다.
+export type PaymentKind = "fee" | "report" | "pro" | "ad" | "local" | "program" | "programBalance" | "pass"
 
 export type Payment = {
   id: string
@@ -323,16 +335,16 @@ export type LocalReport = {
   visitRate: number | null
 }
 
-// 공개 요금제 표 (backend lib/planTable.ts). limits의 값이 null이면 제한이 없고,
-// limits가 null이면 아직 정하지 않았다.
+// 공개 요금 표 (backend lib/planTable.ts). 기본 협찬 0원, 행사 운영권(협찬 한 건),
+// 캠퍼스 캠페인(한 회의 시작가). 가격은 부가세 전이다.
 export type PublicPlan = {
-  id: "free" | "local" | "growth"
+  id: "basic" | "pass" | "campaign"
   status: "open" | "soon"
-  price: number | null
-  priceWithVat: number | null
-  days: number | null
-  orderKind: "pro" | "local" | null
-  limits: { offersPerMonth: number | null; partnerRequestsPerMonth: number; alwaysOnCoupons?: boolean } | null
+  price: number
+  priceWithVat: number
+  per: "sponsorship" | "campaign" | null
+  campuses: number | null
+  depositRate: number | null
 }
 
 export type PlanTable = { vatRate: number; plans: PublicPlan[] }
@@ -1701,8 +1713,16 @@ export type Program = {
     quotedAt: string
     costTotal: number
     feeWithVat: number
+    // 운영비를 나눈 계약금(범위가 정해질 때)과 잔금(리포트 검수 뒤)이다. 부가세 전과 포함.
+    deposit: number
+    depositWithVat: number
+    balance: number
+    balanceWithVat: number
   } | null
   paidAt: string | null
+  // 운영팀이 리포트를 검수해 완료했고 잔금을 아직 내지 않았다.
+  balanceDue: boolean
+  balancePaidAt: string | null
   transferRequested: boolean
   cancelReason?: string
   // 후보와 캠페인으로 보낸 제안을 합친 학교들이다(#402).

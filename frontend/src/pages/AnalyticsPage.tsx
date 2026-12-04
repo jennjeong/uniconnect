@@ -56,7 +56,6 @@ export function AnalyticsPage({
   exporting,
   onDownload,
   onOpenReport,
-  onOpenPlan,
   campaign,
   sample = false,
 }: {
@@ -70,8 +69,6 @@ export function AnalyticsPage({
   onDownload: () => void
   // 측정된 행사의 협찬에 대한 상세 리포트(pages/InsightPage.tsx).
   onOpenReport: (sponsorshipId: string) => void
-  // 잠긴 포트폴리오로 만든, 내 정보의 요금제 카드.
-  onOpenPlan: () => void
   // 브랜드 자신의 캠페인에 대한 현장 측정. 맨 끝에 둔다.
   campaign?: ReactNode
 }) {
@@ -331,7 +328,7 @@ export function AnalyticsPage({
         </>
       )}
       <BudgetCard />
-      <CampusPortfolio onOpenPlan={onOpenPlan} />
+      <CampusPortfolio />
       {campaign}
     </section>
   )

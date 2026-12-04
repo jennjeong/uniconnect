@@ -67,8 +67,12 @@ export const methodsOf = (measurement: Measurement, sponsor?: EventSponsor) =>
 
 // 효력이 있는 방식: 양쪽이 전자계약서에서 마지막으로 확인한 것, 확인하기
 // 전에는 기본값.
-export const activeMethodsOf = (measurement: Measurement, sponsor?: EventSponsor) =>
-  (sponsor ? sponsor.confirmedMethods : measurement.confirmedMethods) ?? defaultMethods
+// 행사 운영권을 사기 전인 몫(passLocked)은 쿠폰과 매장 방문 확인을 빼고 센다.
+export const activeMethodsOf = (measurement: Measurement, sponsor?: EventSponsor) => {
+  const methods = (sponsor ? sponsor.confirmedMethods : measurement.confirmedMethods) ?? defaultMethods
+  const locked = sponsor ? sponsor.passLocked : measurement.passLocked
+  return locked ? methods.filter((method) => method.kind !== "coupon" && method.kind !== "visit") : methods
+}
 
 export const usesMethod = (methods: MeasureMethod[], kind: MethodKind) => methods.some((method) => method.kind === kind)
 

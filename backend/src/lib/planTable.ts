@@ -1,57 +1,51 @@
 import { config } from "../config.js"
 import { prices, withVat } from "./billing.js"
-import { freeOffersPerMonth, partnerRequestsPerMonth } from "./pro.js"
 
-// 공개 요금제 표(`GET /api/billing/plans`). 로그인 전에도 읽으므로 계정 값은
-// 없고, 표시 이름과 설명은 화면이 번역해 쓴다. 판매 중인 값만 싣는다. Local은
-// 판매를 열기 전까지(`config.localOnSale`) 가격 없이 준비 중으로 둔다(docs/LEGAL.md).
+// 공개 요금 표(`GET /api/billing/plans`). 로그인 전에도 읽으므로 계정 값은 없고, 표시
+// 이름과 설명은 화면이 번역해 쓴다.
+// - 기본 협찬: 추천, 직접 제안, 조건 확인, 협찬 확정까지 0원이다.
+// - 행사 운영권: 협찬 한 건마다, 매장이나 브랜드가 협찬이 확정된 뒤 행사 전에 골라서 산다.
+//   판매를 열기 전까지(`config.operationPassOnSale`) 준비 중으로 둔다.
+// - 캠퍼스 캠페인: 캠퍼스 최대 3곳 한 회의 운영비 시작가다. 운영자가 견적을 쓰고, 범위가
+//   정해질 때 계약금을, 리포트를 검수한 뒤 잔금을 낸다.
 type PlanRow = {
-  id: "free" | "local" | "growth"
+  id: "basic" | "pass" | "campaign"
   // open: 쓸 수 있다. soon: 준비 중이다.
   status: "open" | "soon"
-  price: number | null
-  priceWithVat: number | null
-  days: number | null
-  // 결제할 때 `POST /api/billing/orders`에 보내는 kind. 결제가 없으면 null이다.
-  orderKind: "pro" | "local" | null
-  // 값이 null이면 그 항목의 제한이 없다. limits가 null이면 아직 정하지 않았다.
-  limits: { offersPerMonth: number | null; partnerRequestsPerMonth: number; alwaysOnCoupons: boolean } | null
+  // 부가세 전 가격이다. 캠페인은 시작가다.
+  price: number
+  priceWithVat: number
+  // 가격의 단위: 협찬 한 건, 캠페인 한 회.
+  per: "sponsorship" | "campaign" | null
+  // 캠페인 한 회에 담는 캠퍼스 수다.
+  campuses: number | null
+  // 캠페인 운영비 중 계약금의 몫이다.
+  depositRate: number | null
 }
 
-const unpriced = { price: null, priceWithVat: null, days: null, orderKind: null, limits: null }
+export const programCampuses = 3
 
 export const planTable = () => ({
   vatRate: prices.vatRate,
   plans: [
+    { id: "basic", status: "open", price: 0, priceWithVat: 0, per: null, campuses: null, depositRate: null },
     {
-      id: "free",
-      status: "open",
-      price: 0,
-      priceWithVat: 0,
-      days: null,
-      orderKind: null,
-      limits: { offersPerMonth: freeOffersPerMonth, partnerRequestsPerMonth: 0, alwaysOnCoupons: false },
+      id: "pass",
+      status: config.operationPassOnSale ? "open" : "soon",
+      price: prices.operationPass,
+      priceWithVat: withVat(prices.operationPass),
+      per: "sponsorship",
+      campuses: null,
+      depositRate: null,
     },
-    config.localOnSale
-      ? {
-          id: "local",
-          status: "open",
-          price: prices.local,
-          priceWithVat: withVat(prices.local),
-          days: prices.localDays,
-          orderKind: "local",
-          limits: { offersPerMonth: freeOffersPerMonth, partnerRequestsPerMonth: 0, alwaysOnCoupons: true },
-        }
-      : { id: "local", status: "soon", ...unpriced },
     {
-      // 데이터 이름은 `pro` 그대로다.
-      id: "growth",
+      id: "campaign",
       status: "open",
-      price: prices.pro,
-      priceWithVat: withVat(prices.pro),
-      days: prices.proDays,
-      orderKind: "pro",
-      limits: { offersPerMonth: null, partnerRequestsPerMonth, alwaysOnCoupons: config.localOnSale },
+      price: prices.programFrom,
+      priceWithVat: withVat(prices.programFrom),
+      per: "campaign",
+      campuses: programCampuses,
+      depositRate: prices.programDepositRate,
     },
   ] satisfies PlanRow[],
 })

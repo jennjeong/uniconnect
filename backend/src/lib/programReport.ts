@@ -56,9 +56,15 @@ export function programReport(database: Database, program: Program) {
   const campaigns = [...new Set(offers.map((offer) => offer.campaignId).filter(Boolean))]
   const measured = campaigns.map((id) => figuresOf(measurementOf(id)))
   const total = (key: keyof Figures) => measured.reduce((sum, item) => sum + item[key], 0)
-  // 캠페인 비용: 실제로 낸 운영비(부가세 전, 프로모션 할인 뒤)와 견적의 실비다. 환불된 운영비는 세지 않는다.
-  const payment = paymentsOf(database).find((item) => item.id === program.paymentId && item.status === "paid")
-  const cost = program.quote ? (payment ? supplyOf(payment) : 0) + program.quote.costs.reduce((sum, item) => sum + item.amount, 0) : 0
+  // 캠페인 비용: 실제로 낸 운영비(계약금과 잔금, 부가세 전, 프로모션 할인 뒤)와 견적의 실비다.
+  // 환불된 운영비는 세지 않는다.
+  const paid = (id: string | undefined) => {
+    const payment = id ? paymentsOf(database).find((item) => item.id === id && item.status === "paid") : undefined
+    return payment ? supplyOf(payment) : 0
+  }
+  const cost = program.quote
+    ? paid(program.paymentId) + paid(program.balancePaymentId) + program.quote.costs.reduce((sum, item) => sum + item.amount, 0)
+    : 0
   const visits = total("visits")
   return {
     schools: rows,

@@ -150,8 +150,8 @@ export function pageMeta(
   }
   if (view.plans) {
     return {
-      title: titled(t("요금제")),
-      description: t("무료와 Growth 요금제의 금액과 쓸 수 있는 기능을 비교해요."),
+      title: titled(t("요금 안내")),
+      description: t("기본 협찬 0원, 행사 운영권 19,000원, 캠퍼스 캠페인 60만 원부터. 무엇에 얼마를 내는지 봐요."),
     }
   }
   if (view.board || view.post) {

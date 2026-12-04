@@ -148,7 +148,7 @@ export function NavMenu({
                 {t("내 정보")}
               </button>
               <button onClick={pick(onOpenPlans)} type="button">
-                {t("요금제")}
+                {t("요금 안내")}
               </button>
               <button onClick={pick(onOpenFaq)} type="button">
                 FAQ
@@ -179,7 +179,7 @@ export function NavMenu({
                 {t("회원가입")}
               </button>
               <button onClick={pick(onOpenPlans)} type="button">
-                {t("요금제")}
+                {t("요금 안내")}
               </button>
               <button onClick={pick(onOpenFaq)} type="button">
                 FAQ

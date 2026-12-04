@@ -431,7 +431,16 @@ export function RevenuePanel({ payments }: { payments: AdminPayment[] }) {
   )
 }
 
-const kindLabels = { fee: "수수료", report: "상세 리포트", pro: "Growth", ad: "상단 광고", local: "Campus Local", program: "캠퍼스 캠페인" } as const
+const kindLabels = {
+  fee: "수수료",
+  report: "상세 리포트",
+  pro: "Growth",
+  ad: "상단 광고",
+  local: "Campus Local",
+  program: "캠퍼스 캠페인 계약금",
+  programBalance: "캠퍼스 캠페인 잔금",
+  pass: "행사 운영권",
+} as const
 const methodLabels = { card: "카드", transfer: "계좌 이체", grant: "운영자 지급" } as const
 
 // 세무용 월별 자료(#345): 고른 달(한국 시간)의 매출 · 환불을 공급가액과 부가세로 보이고,

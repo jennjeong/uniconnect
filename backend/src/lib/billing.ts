@@ -6,10 +6,17 @@ import { addDays } from "./dates.js"
 import { HttpError } from "./errors.js"
 import { normalizeCode, promoDiscount } from "./promo.js"
 
-// 사업 계획의 수익 모델(표 9)을 부가세 전 가격으로 둔 것이다. 부가세는
-// 주문을 만들 때 위에 더한다(vatOf). 브랜드가 내고 학생 단체는 자기 광고만
-// 낸다.
+// 수익 모델을 부가세 전 가격으로 둔 것이다. 부가세는 주문을 만들 때 위에 더한다(vatOf).
+// 기본 협찬(추천, 제안, 조건 확인, 협찬 확정)은 0원이다. 파는 것은 행사 운영권과 캠퍼스
+// 캠페인 운영비 둘이며 브랜드가 낸다. Growth, Local, 상단 광고는 판매를 마쳤고 가격은
+// 지난 결제의 환불 계산에만 남는다.
 export const prices = {
+  // 행사 운영권(lib/operationPass.ts), 협찬 한 건마다.
+  operationPass: 19_000,
+  // 캠퍼스 캠페인(lib/programs.ts) 운영비의 시작가, 캠퍼스 최대 3곳 한 회 기준이다.
+  programFrom: 600_000,
+  // 운영비 중 범위가 정해질 때 내는 계약금의 몫이다. 나머지는 리포트 검수 뒤 잔금으로 낸다.
+  programDepositRate: 0.5,
   // Growth (이전 이름 캠퍼스 파트너스, 데이터 이름 `pro`), 30일.
   pro: 249_000,
   proDays: 30,

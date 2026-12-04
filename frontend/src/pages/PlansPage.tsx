@@ -8,50 +8,47 @@ import { t } from "../i18n"
 import { fullWon } from "../lib/sponsorships"
 import type { Account, PlanTable, PublicPlan } from "../types"
 
-// 공개 요금제 표. 금액과 한도는 서버(GET /api/billing/plans)의 값만 쓰고, 이름과
-// 설명은 여기서 쓴다. 준비 중인 요금제는 판매가 열리기 전까지 가격과 내용을
-// 약속하지 않는다.
-// 요금제의 첫째 차이는 한 달에 보낼 수 있는 제안 수다(2026-11-22 운영 결정). 카드 위에 크게 둔다.
-function planHeadline(plan: PublicPlan) {
-  if (!plan.limits || plan.status !== "open") return undefined
-  return plan.limits.offersPerMonth === null
-    ? t("협찬 제안 제한 없음")
-    : t("한 달에 협찬 제안 {count}건", { count: plan.limits.offersPerMonth })
+// 공개 요금 표. 금액은 서버(GET /api/billing/plans)의 값만 쓰고, 이름과 설명은 여기서 쓴다.
+// 기본 협찬은 0원, 행사 운영권은 협찬 한 건마다, 캠퍼스 캠페인은 한 회의 운영비 시작가다.
+// 준비 중인 운영권은 판매가 열리기 전까지 결제를 약속하지 않는다.
+const planNames: Record<PublicPlan["id"], string> = {
+  basic: "기본 협찬",
+  pass: "행사 운영권",
+  campaign: "캠퍼스 캠페인",
 }
 
 function planLines(plan: PublicPlan) {
-  if (plan.id === "free") {
-    return [
-      t("성과 분석 · CSV · PDF"),
-      t("협찬마다 상세 분석 리포트"),
-    ]
+  if (plan.id === "basic") {
+    return [t("학생단체 · 브랜드 · 매장"), t("추천 · 직접 제안 · 조건 확인"), t("협찬이 확정돼도 수수료 없음")]
   }
-  if (plan.id === "growth") {
-    return [
-      t("캠퍼스 포트폴리오 분석: 학교 · 시기 · 단체 종류별 성과와 다음 예산"),
-      t("운영자 1:1 섭외 요청 한 달 {count}건: 3영업일 안에 맞는 단체 3곳 이상 추천", { count: plan.limits?.partnerRequestsPerMonth ?? 0 }),
-      t("브랜드 카드에 PARTNERS 표시"),
-      ...(plan.limits?.alwaysOnCoupons ? [t("상시 쿠폰과 월간 리포트 포함")] : []),
-    ]
+  if (plan.id === "pass") {
+    return [t("매장·브랜드가 협찬 확정 뒤 행사 전에 골라서 결제"), t("QR 연동 쿠폰 · 직원 사용 확인 · 상세 리포트")]
   }
-  // 판매가 열린 뒤에만 내용을 적는다.
-  if (plan.id === "local" && plan.status === "open") return [t("매장 상시 쿠폰 QR"), t("직원 쿠폰 확인"), t("월간 기본 리포트")]
-  return []
+  return [
+    t("한 회에 캠퍼스 {count}곳까지 · 브랜드 결제", { count: plan.campuses ?? 3 }),
+    t("섭외 · 조율 · 이행 검수 · 통합 리포트"),
+    t("범위가 정해질 때 계약금, 리포트 검수 뒤 잔금"),
+  ]
+}
+
+function planPrice(plan: PublicPlan) {
+  if (plan.price === 0) return t("0원")
+  if (plan.per === "sponsorship") return t("{price} / 건", { price: fullWon(plan.price) })
+  return t("{price}부터 / 회", { price: fullWon(plan.price) })
 }
 
 export function PlansPage({
   account,
   visitor,
   onSignup,
-  onOpenProfile,
+  onOpenPrograms,
 }: {
   account: Account | null
   visitor: boolean
   onSignup: () => void
-  onOpenProfile: () => void
+  onOpenPrograms: () => void
 }) {
   const [table, setTable] = useState<PlanTable>()
-  const [pro, setPro] = useState<boolean>()
   const [failed, setFailed] = useState("")
   const brand = account?.role === "브랜드"
 
@@ -70,80 +67,47 @@ export function PlansPage({
     }
   }, [])
 
-  useEffect(() => {
-    if (!brand) return
-    let cancelled = false
-    // 지금 요금제 표시는 없어도 표를 읽을 수 있어 실패를 알리지 않는다.
-    api.billing().then(
-      (result) => {
-        if (!cancelled) setPro(result.plan.pro)
-      },
-      () => undefined,
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [brand])
-
-  const plans = table?.plans ?? []
-  const isCurrent = (plan: PublicPlan) => pro !== undefined && plan.id === (pro ? "growth" : "free")
   return (
     <section className="page-view plans-view">
       <PageIntro
-        description={t("무료는 한 달에 협찬 제안 {count}건, Growth는 제한 없이 보내요.", {
-          count: table?.plans.find((plan) => plan.id === "free")?.limits?.offersPerMonth ?? 5,
-        })}
-        eyebrow={t("요금제")}
-        title={t("브랜드 요금제")}
+        description={t("협찬 매칭과 확정은 0원이에요. 필요할 때만 행사 운영권이나 캠퍼스 캠페인을 결제해요.")}
+        eyebrow={t("요금")}
+        title={t("요금 안내")}
       />
       {failed && <p className="field-hint">{failed}</p>}
-      {!failed && !table && <p className="field-hint">{t("요금제를 불러오고 있어요…")}</p>}
+      {!failed && !table && <p className="field-hint">{t("요금을 불러오고 있어요…")}</p>}
       {table && (
         <>
           <div className="plan-grid plans-table">
-            {plans.map((plan) => {
-              const current = isCurrent(plan)
-              const lines = planLines(plan)
-              const headline = planHeadline(plan)
-              const className = ["plan-option", current && "current", plan.status === "soon" && "soon"].filter(Boolean).join(" ")
+            {table.plans.map((plan) => {
+              const className = ["plan-option", plan.status === "soon" && "soon"].filter(Boolean).join(" ")
               return (
                 <article className={className} key={plan.id}>
                   <header>
-                    <strong>{plan.id === "free" ? t("무료") : plan.id === "local" ? "Local" : "Growth"}</strong>
-                    {current && <em>{t("지금 요금제")}</em>}
+                    <strong>{t(planNames[plan.id])}</strong>
                     {plan.status === "soon" && <em>{t("준비 중")}</em>}
                   </header>
-                  {plan.price !== null && (
-                    <div className="plan-amount">
-                      <span className="plan-price">
-                        {plan.days
-                          ? t("{price} / {days}일", { price: fullWon(plan.price), days: plan.days })
-                          : fullWon(plan.price)}
-                      </span>
-                      {plan.price > 0 && plan.priceWithVat !== null && (
-                        <small>{t("부가세 포함 {price}", { price: fullWon(plan.priceWithVat) })}</small>
-                      )}
-                    </div>
-                  )}
-                  {headline && <p className="plan-headline">{headline}</p>}
-                  {plan.status === "soon" && <p>{t("동네 가게를 위한 요금제를 준비하고 있어요.")}</p>}
-                  {lines.length > 0 && (
-                    <ul>
-                      {lines.map((line) => (
-                        <li key={line}>
-                          <Icon name="check" size={14} />
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {plan.status === "open" && visitor && (
-                    <Pill onClick={onSignup} variant={plan.id === "growth" ? "primary" : "outline"}>
+                  <div className="plan-amount">
+                    <span className="plan-price">{planPrice(plan)}</span>
+                    {plan.price > 0 && <small>{t("부가세 포함 {price}", { price: fullWon(plan.priceWithVat) })}</small>}
+                  </div>
+                  <ul>
+                    {planLines(plan).map((line) => (
+                      <li key={line}>
+                        <Icon name="check" size={14} />
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                  {plan.id === "basic" && visitor && (
+                    <Pill onClick={onSignup} variant="primary">
                       {t("회원가입")}
                     </Pill>
                   )}
-                  {plan.orderKind && brand && !current && pro !== undefined && (
-                    <Pill onClick={onOpenProfile}>{t("내 정보에서 시작하기")}</Pill>
+                  {plan.id === "campaign" && (brand || visitor) && (
+                    <Pill onClick={brand ? onOpenPrograms : onSignup} variant="outline">
+                      {brand ? t("캠페인 요청하기") : t("브랜드로 가입하기")}
+                    </Pill>
                   )}
                 </article>
               )
@@ -151,10 +115,10 @@ export function PlansPage({
           </div>
           <ul className="plans-notes">
             <li>{t("금액은 부가세 별도예요. 결제할 때 {rate}%가 더해져요.", { rate: Math.round(table.vatRate * 100) })}</li>
-            <li>{t("협찬 수수료는 없어요. 협찬이 성사돼도 uniconnect에 따로 내는 돈이 없어요.")}</li>
-            <li>{t("자동으로 결제되지 않아요. 끝나는 날이 다가오면 다시 결제해 이어서 쓸 수 있어요.")}</li>
+            <li>{t("협찬 수수료와 별도 리포트비는 없어요.")}</li>
+            <li>{t("행사 운영권은 양쪽이 계약서를 확인한 뒤 계약서 화면에서 결제해요. 사지 않아도 협찬은 그대로예요.")}</li>
+            <li>{t("협찬금은 학생단체에, 현장 집행비는 집행 업체에 브랜드가 직접 지급해요. uniconnect는 맡아 두거나 대신 내지 않아요.")}</li>
             <li>{t("학생단체는 협찬 매칭을 무료로 써요.")}</li>
-            <li>{t("여러 학교 행사에 한 번에 집행하려면 캠퍼스 캠페인을 따로 요청해요. 요금제와 별도로 캠페인마다 운영비 견적을 받아요.")}</li>
           </ul>
         </>
       )}

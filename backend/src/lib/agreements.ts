@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto"
 
+import { config } from "../config.js"
+import { paymentsOf, prices, withVat } from "./billing.js"
 import { applyTemplate } from "./contractTemplates.js"
 import type { DisputeFiles } from "./disputes.js"
 import { todayInKorea } from "./dates.js"
@@ -448,6 +450,31 @@ export function noteSeenAudience(database: Database, agreement: Agreement, propo
   if (seen !== undefined) agreement.seenAudience = Math.min(agreement.seenAudience ?? seen, seen)
 }
 
+// 이 협찬의 행사 운영권(lib/operationPass.ts)이 결제됐는지다.
+export const passPaid = (database: Database, proposalId: string) =>
+  paymentsOf(database).some((payment) => payment.kind === "pass" && payment.targetId === proposalId && payment.status === "paid")
+
+// 브랜드가 보는 운영권의 상태다. 판매를 열기 전이고 잠긴 적도 없으면 보이지 않는다.
+function passView(database: Database, proposal: AcceptedProposal) {
+  const share = agreementShare(database, proposal)
+  const locked = Boolean((share?.sponsor ?? share?.measurement)?.passLocked)
+  const paid = passPaid(database, proposal.id)
+  if (!config.operationPassOnSale && !locked && !paid) return undefined
+  const event = sponsoredEvent(database, proposal)?.event
+  const waiting = paymentsOf(database).some(
+    (payment) => payment.kind === "pass" && payment.targetId === proposal.id && payment.status === "pending" && payment.transferRequestedAt,
+  )
+  return {
+    price: prices.operationPass,
+    priceWithVat: withVat(prices.operationPass),
+    paid,
+    locked,
+    transferRequested: waiting,
+    // 살 수 있다: 판매 중이고, 잠겨 있고, 행사 전이다(나머지는 결제할 때 서버가 다시 본다).
+    canBuy: config.operationPassOnSale && locked && !paid && !proposal.canceled && Boolean(event && event.date > todayInKorea()),
+  }
+}
+
 export function confirmAgreement(database: Database, agreement: Agreement, proposal: AcceptedProposal, side: ChatSide) {
   const now = new Date().toISOString()
   agreement.confirmed[side] = now
@@ -463,6 +490,12 @@ export function confirmAgreement(database: Database, agreement: Agreement, propo
       if (share.sponsor) share.sponsor.confirmedMethods = methods
       else share.measurement.confirmedMethods = methods
       share.measurement.agreedAudience ??= agreement.seenAudience
+      // 운영권 판매 중에 확정된 협찬은 운영권을 사기 전까지 쿠폰, 매장 방문 확인, 상세
+      // 리포트를 쓰지 않는다. 데모 계정과 이미 산 협찬은 잠그지 않는다.
+      const demo = isDemoAccount(database, proposal.brand.account) || isDemoAccount(database, proposal.group.account)
+      if (config.operationPassOnSale && !demo && !passPaid(database, proposal.id)) {
+        ;(share.sponsor ?? share.measurement).passLocked = true
+      }
     }
   }
   return both
@@ -503,6 +536,11 @@ export function agreementView(database: Database, agreement: Agreement, proposal
       ? { goals: { expectedAudience: measurement.goals.expectedAudience, targets: measurement.goals.targets } }
       : {}),
     ...(measure && !proposal.canceled ? { measure } : {}),
+    // 행사 운영권. 단체도 쿠폰이 잠겼는지 보지만 결제는 브랜드만 한다.
+    ...(() => {
+      const pass = proposal.canceled ? undefined : passView(database, proposal)
+      return pass ? { pass: { ...pass, canBuy: pass.canBuy && side === "brand" } } : {}
+    })(),
     gives: proposal.gives,
     ...(proposal.terms ? { terms: proposal.terms } : {}),
     payout: payoutView(agreement),

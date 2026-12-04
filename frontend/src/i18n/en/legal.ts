@@ -232,8 +232,6 @@ const en: Record<string, string> = {
   "서버 장애에 대비한 백업은 최근 20개까지 남겨요. 백업은 하루 두 번 이상 새로 찍혀서, 지운 내용도 최대 10일 남아 있다가 새 백업으로 바뀌며 사라져요.":
     "Backups kept against server failures are limited to the latest 20. New ones are taken at least twice a day, so deleted data may remain for up to 10 days until newer backups replace them.",
   // 유료 서비스 (사업계획서의 수익 모델)
-  "학생단체는 상단 광고 말고는 서비스를 무료로 써요. 브랜드는 아래 유료 서비스를 이용할 때 결제해요. 아래 금액은 부가세 별도이고, 결제할 때 부가세 10%를 더해요.":
-    "Student groups use the service for free, except for top ads. Brands pay for the paid services below. The amounts below exclude VAT, and 10% VAT is added at checkout.",
   "협찬 수수료: 협찬이 확정돼도 브랜드와 학생단체 모두 서비스에 수수료를 내지 않아요.":
     "Sponsorship fee: none. Neither brands nor student groups pay the Service a fee when a sponsorship is confirmed.",
   "결제는 토스페이먼츠의 카드 결제창이나 계좌 입금으로 해요. 계좌 입금은 운영자가 입금을 확인하면 반영돼요. 결제를 마치지 않은 주문은 마지막으로 주문하거나 입금을 요청한 때부터 7일이 지나면 취소되고, 다시 주문하면 돼요. 카드 정보는 서비스가 받지 않고 토스페이먼츠가 처리해요.":
@@ -252,8 +250,6 @@ const en: Record<string, string> = {
     "When a member pays, the order number, what is bought, the amount and the email are sent to the payment processor Toss Payments (Republic of Korea) to process the payment. Toss Payments receives the card details directly; the service does not.",
   "수수료와 리포트를 유료로 받던 때(2026년 11월 18일까지) 낸 금액은 결제 기록으로 남고, 그 환불은 결제할 때의 약관을 따라요.":
     "Amounts paid while the fee and the report were charged (until 18 November 2026) stay as payment records, and their refunds follow the terms at the time of payment.",
-  "Growth 환불: 결제하고 7일 안에는 모두 돌려드리고, 그 뒤에는 남은 날만큼 날짜로 나눠 돌려드려요.":
-    "Growth refunds: fully refunded within 7 days of paying, and after that for the days left, pro rata.",
   "참여자가 고르면 답하는 선택 설문(학년, 전공 계열, 쿠폰 가게에 가 본 적이 있는지, 성별)은 누가 답했는지 남기지 않고 행사별 숫자로만 모아요. 브랜드의 상세 분석 리포트에 관객 구성으로 보여요.":
     "The optional survey participants may answer (year, field of study, whether they had been to the coupon's store, gender) keeps no record of who answered; it is only counted per event, and shows as the audience in the brand's detailed analysis report.",
   "가입 확인 서류(초대받아 가입하는 가게의 사업자등록증이나 재직 서류, 공동 관리자의 재직 증명)":
@@ -272,12 +268,8 @@ const en: Record<string, string> = {
   "기수(운영진 이름과 맡기 시작한 날)": "Terms (each team’s name and the day it took over)",
   "협찬 기록과 인수인계 파일을 기수별로 나눠 보여 주기": "To show the sponsorship record and the handover file by term",
   "탈퇴하거나 지울 때까지": "Until you leave or delete them",
-  "상세 성과 리포트: 협찬 1건마다 무료로 제공해요. 행사 날부터 보고 PDF로 저장하고 링크로 공유할 수 있어요.":
-    "Detailed report: free for every sponsorship. It opens from the event's day, and can be saved as a PDF and shared by link.",
-  "Growth(이전 이름 캠퍼스 파트너스): 브랜드는 30일에 249,000원(부가세 포함 273,900원)으로 Growth를 쓸 수 있어요. 협찬 제안을 제한 없이 보내고(무료 요금제는 한 달에 5건), 캠퍼스 포트폴리오 분석을 쓰고, 운영자에게 1:1 섭외 요청을 한 달에 2건 보낼 수 있고(운영자가 3영업일 안에 조건에 맞는 단체 3곳 이상을 연락이 닿는지 확인해 추천하며, 제안과 조건 협의는 브랜드가 직접 해요), 브랜드 카드에 PARTNERS 표시가 붙어요. 자동으로 결제되지 않고, 다시 결제하면 남은 날 뒤에 30일이 이어져요.":
-    "Growth (formerly Campus Partners): brands can use Growth at 249,000 KRW (273,900 KRW with VAT) for 30 days. It sends proposals without a limit (the free plan sends 5 a month), adds the campus portfolio analysis, sends the operators 2 one-to-one partner requests a month (within 3 business days the operators recommend 3 or more fitting groups they've checked can be reached; the brand makes the proposal and settles the terms itself), and puts a PARTNERS mark on the brand card. It doesn't renew by itself; paying again adds 30 days after the days left.",
-  "상단 광고: 30일 동안 우리 소개를 상대편 목록 맨 위에 AD 표시와 함께 보여 줘요. 브랜드는 30일에 99,000원(부가세 포함 108,900원), 학생단체는 30일에 10,000원(부가세 포함 11,000원)이에요. 광고가 끝나기 전에 연장하면 10% 할인해요. 자동으로 결제되지 않고, 연장하면 남은 날 뒤에 30일이 이어져요. 환불은 Growth와 같아요.":
-    "Top ads: for 30 days your listing shows first on the other side's list, marked AD. Brands pay 99,000 won (108,900 won with VAT) and student groups 10,000 won (11,000 won with VAT) for 30 days. Extending before an ad ends takes 10% off. Nothing renews by itself; an extension adds 30 days after the days left. Refunds work as for Growth.",
+  "상세 성과 리포트: 따로 돈을 받지 않아요. 행사 날부터 보고 PDF로 저장하고 링크로 공유할 수 있어요. 행사 운영권 판매를 시작한 뒤에는 운영권을 산 협찬에서 볼 수 있어요.":
+    "Detailed report: no separate charge. It opens from the event's day, and can be saved as a PDF and shared by link. Once the operation pass is on sale, it opens for sponsorships with a pass.",
   "환불은 도움말 센터의 '관리자에게 질문하기'로 요청해 주세요. 카드 결제는 결제를 취소해 돌려드리고, 계좌 입금은 받은 계좌로 돌려드려요. 환불하기로 확인한 날부터 3영업일 안에 돌려드려요. 결제 내역과 영수증은 내 정보의 '결제 내역'에서 볼 수 있어요.":
     "Ask for refunds through 'Ask the operators' in the help center. Card payments are refunded by canceling them, and bank transfers to the account they came from, within 3 business days of confirming the refund. Your payments and receipts are under 'Payments' in My Account.",
   "산 것이 서비스가 표시하거나 광고한 내용과 다르면 위 기간과 상관없이, 받은 날부터 3개월 안에, 그 사실을 알았거나 알 수 있었던 날부터 30일 안에 환불을 요청할 수 있어요.":
@@ -398,6 +390,16 @@ const en: Record<string, string> = {
   "브랜드가 분기마다 정한 협찬 예산": "Sponsorship budgets a brand sets for each quarter",
   "성과 분석에서 예산 대비 집행과 남은 금액 보기": "Showing spending against the budget and what is left on Analytics",
   "탈퇴하거나 지울 때까지(보이는 분기 밖의 값은 다음 저장 때 지움)": "Until the account leaves or removes it (values outside the quarters shown are removed on the next save)",
+  "기본 협찬은 학생단체, 브랜드, 매장 모두 무료예요. 추천, 직접 제안, 조건 확인, 협찬 확정까지 서비스에 돈을 내지 않아요. 브랜드나 매장은 아래 유료 서비스를 고를 때만 결제해요. 아래 금액은 부가세 별도이고, 결제할 때 부가세 10%를 더해요.":
+    "Basic sponsorship is free for student groups, brands and shops. Recommendations, direct proposals, checking terms and confirming a sponsorship cost nothing. Brands and shops pay only when they choose the paid services below. The amounts below exclude VAT, and 10% VAT is added at checkout.",
+  "행사 운영권: 협찬 1건마다 19,000원(부가세 포함 20,900원)이에요. 두 회원이 전자 계약서를 확인한 뒤 행사가 시작되기 전에 브랜드나 매장이 골라서 결제하고, QR과 연결된 쿠폰, 매장 직원의 사용 확인, 상세 성과 리포트를 그 협찬에 써요. 사지 않아도 협찬과 QR 체크인은 그대로예요. 판매를 시작하기 전에는 서비스에 '준비 중'으로 표시해요.":
+    "Event operation pass: 19,000 won (20,900 won with VAT) per sponsorship. After both members confirm the e-contract and before the event begins, the brand or shop may choose to buy it, which adds QR-linked coupons, store staff's redemption checks and the detailed report to that sponsorship. Without it, the sponsorship and QR check-in stay as they are. Until it goes on sale, the service shows it as 'coming soon'.",
+  "행사 운영권 환불: 행사가 시작되기 전에는 모두 돌려드려요. 행사가 시작된 뒤에는 쿠폰과 리포트를 이미 썼으므로 돌려드리지 않아요.":
+    "Operation pass refunds: fully refunded before the event begins. Once the event has begun, the coupons and the report have been used, so it is not refunded.",
+  "캠퍼스 캠페인: 한 회에 캠퍼스 3곳까지, 600,000원(부가세 포함 660,000원)부터 운영자가 범위에 맞춰 견적을 드려요. 운영자가 섭외, 조율, 이행 검수, 통합 리포트를 맡아요. 범위가 정해지면 운영비의 절반을 계약금으로, 통합 리포트를 검수한 뒤 나머지를 잔금으로 결제해요. 협찬금은 브랜드가 학생단체에, 현장 집행비는 브랜드가 집행 업체에 직접 지급하고, 서비스는 맡아 두거나 대신 내지 않아요. 계약금 환불은 섭외를 시작하기 전에는 모두, 그 뒤에는 따로 맺은 견적의 조건을 따라요.":
+    "Campus campaign: up to 3 campuses per run, quoted by the operators to its scope from 600,000 won (660,000 won with VAT). The operators handle outreach, coordination, delivery checks and a combined report. Half the fee is paid as a deposit once the scope is set, and the rest as the balance after the combined report is reviewed. The brand pays sponsorship money to the student groups and on-site costs to the vendors directly, and the service never holds or pays them on the brand's behalf. The deposit is fully refunded before outreach begins, and after that under the terms of the separate quote.",
+  "Growth와 상단 광고는 더 이상 팔지 않아요. 이미 결제한 이용 기간은 끝날 때까지 그대로 쓸 수 있고, 그 환불은 결제할 때의 약관을 따라요.":
+    "Growth and top ads are no longer sold. Periods already paid for run until they end, and their refunds follow the terms in force when they were paid.",
 }
 
 export default en

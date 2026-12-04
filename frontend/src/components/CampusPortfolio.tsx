@@ -69,11 +69,10 @@ function Simulator({ portfolio }: { portfolio: Portfolio }) {
   )
 }
 
-// 성과 분석의 캠퍼스 포트폴리오 (backend lib/portfolio.ts). 캠퍼스
-// 파트너스(그리고 데모 브랜드의 것을 보는 방문자)에게 모든 협찬을 학교, 월,
-// 그룹 종류별로 묶어 가장 좋은 쪽과 약한 쪽, 예산 플래너를 보여 준다. 무료
-// 브랜드에게는 내용을 잠가 둔다.
-export function CampusPortfolio({ onOpenPlan }: { onOpenPlan: () => void }) {
+// 성과 분석의 캠퍼스 포트폴리오 (backend lib/portfolio.ts). 브랜드(그리고 데모 브랜드의
+// 것을 보는 방문자)에게 모든 협찬을 학교, 월, 그룹 종류별로 묶어 가장 좋은 쪽과 약한 쪽,
+// 예산 플래너를 보여 준다. 브랜드가 아니면 잠가 둔다.
+export function CampusPortfolio() {
   const [answer, setAnswer] = useState<{ locked: true } | { locked: false; portfolio: Portfolio }>()
 
   useEffect(() => {
@@ -94,7 +93,6 @@ export function CampusPortfolio({ onOpenPlan }: { onOpenPlan: () => void }) {
     <section aria-labelledby="portfolio-title" className="analytics-card portfolio-card">
       <header className="portfolio-head">
         <div>
-          <span className="eyebrow">Growth</span>
           <p className="section-title" id="portfolio-title">
             {t("캠퍼스 포트폴리오")}
           </p>
@@ -104,10 +102,7 @@ export function CampusPortfolio({ onOpenPlan }: { onOpenPlan: () => void }) {
       {answer.locked ? (
         <div className="portfolio-locked">
           <Icon name="lock" size={22} />
-          <p>{t("Growth에서 볼 수 있어요. 학교별 · 월별 · 단체 종류별 ROAS, 가장 좋았던 협찬과 아쉬웠던 협찬, 예산 계획기를 한 화면에서 봐요.")}</p>
-          <button className="primary-button" onClick={onOpenPlan} type="button">
-            {t("요금제 보기")}
-          </button>
+          <p>{t("브랜드 계정에서 볼 수 있어요. 학교별 · 월별 · 단체 종류별 ROAS, 가장 좋았던 협찬과 아쉬웠던 협찬, 예산 계획기를 한 화면에서 봐요.")}</p>
         </div>
       ) : answer.portfolio.count === 0 ? (
         <p className="field-hint">{t("끝난 협찬이 생기면 여기에 모아 보여 드려요.")}</p>

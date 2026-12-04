@@ -123,7 +123,6 @@ const CouncilLinkModal = lazyPage(() => import("./modals/CouncilLinkModal").then
 const CouncilPage = lazyPage(() => import("./pages/CouncilPage").then((module) => ({ default: module.CouncilPage })))
 const InsightPage = lazyPage(() => import("./pages/InsightPage").then((module) => ({ default: module.InsightPage })))
 const TwoFactorModal = lazyPage(() => import("./modals/TwoFactorModal").then((module) => ({ default: module.TwoFactorModal })))
-const PlanModal = lazyPage(() => import("./modals/PlanModal").then((module) => ({ default: module.PlanModal })))
 const ProposeModal = lazyPage(() => import("./modals/ProposeModal").then((module) => ({ default: module.ProposeModal })))
 const DismissModal = lazyPage(() => import("./modals/DismissModal").then((module) => ({ default: module.DismissModal })))
 const SafetyModal = lazyPage(() => import("./modals/SafetyModal").then((module) => ({ default: module.SafetyModal })))
@@ -1558,7 +1557,7 @@ function App() {
       return (
         <PlansPage
           account={account}
-          onOpenProfile={openProfile}
+          onOpenPrograms={openPrograms}
           onSignup={() => openAuth("signup", "브랜드")}
           visitor={visitor}
         />
@@ -1787,7 +1786,6 @@ function App() {
           onDevices={member ? () => setActiveModal("devices") : undefined}
           onPayments={account ? () => setActiveModal("payments") : undefined}
           onPlan={account?.role === "브랜드" ? showNotice : undefined}
-          onAd={showNotice}
           onTeam={member ? () => setActiveModal("team") : undefined}
           onCouncil={member && account && councilTypes.includes(account.type) ? () => go({ page, council: true }) : undefined}
           onCouncilLink={member && account?.role === "학생단체" ? () => setActiveModal("council-link") : undefined}
@@ -1987,7 +1985,6 @@ function App() {
         return (
           <AnalyticsPage
             onOpenReport={(id) => go({ page: "성과 분석", insight: id })}
-            onOpenPlan={() => (account ? setActiveModal("plan") : openAuth("signup", "브랜드"))}
             exporting={exportingAnalytics}
             onDownload={() => setExportingAnalytics(true)}
             sample={!member}
@@ -2539,9 +2536,6 @@ function App() {
           <SafetyModal mode={safety.mode} onClose={closeModal} onDone={safetyDone} target={safety.target} />
         </Presence>
       )}
-      <Presence show={activeModal === "plan"}>
-        <PlanModal onClose={closeModal} onNotice={showNotice} />
-      </Presence>
       {account && proposingMany && proposingMany.length > 0 && (
         <Presence show={activeModal === "propose-many"}>
           <ProposeModal

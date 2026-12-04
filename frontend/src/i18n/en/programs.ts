@@ -158,6 +158,56 @@ const en: Record<string, string> = {
   "집계 대상 {count}곳 · {time} 기준": "{count} schools counted · as of {time}",
   "행사를 마치지 않은 학교는 '집계 전'으로 보여요.": "Schools whose event hasn't finished show 'Not counted yet'.",
   "집계 전": "Not counted yet",
+  // 2026-12 요금 개편: 요금 안내, 행사 운영권, 캠페인 계약금 · 잔금
+  "요금": "Pricing",
+  "요금 안내": "Pricing",
+  "요금을 불러오고 있어요…": "Loading pricing…",
+  "기본 협찬 0원, 행사 운영권 19,000원, 캠퍼스 캠페인 60만 원부터. 무엇에 얼마를 내는지 봐요.":
+    "Basic sponsorship ₩0, event operation pass ₩19,000, campus campaigns from ₩600,000. See what you pay for.",
+  "협찬 매칭과 확정은 0원이에요. 필요할 때만 행사 운영권이나 캠퍼스 캠페인을 결제해요.":
+    "Matching and confirming a sponsorship cost ₩0. Pay for an event operation pass or a campus campaign only when you need one.",
+  "협찬 매칭과 확정은 0원이에요.": "Matching and confirming a sponsorship cost ₩0.",
+  "학생단체 · 브랜드 · 매장": "Student groups · brands · shops",
+  "추천 · 직접 제안 · 조건 확인": "Recommendations · direct proposals · checking terms",
+  "협찬이 확정돼도 수수료 없음": "No fee when a sponsorship is confirmed",
+  "매장·브랜드가 협찬 확정 뒤 행사 전에 골라서 결제": "Bought by the shop or brand after confirming, before the event",
+  "QR 연동 쿠폰 · 직원 사용 확인 · 상세 리포트": "QR-linked coupons · staff redemption checks · detailed report",
+  "한 회에 캠퍼스 {count}곳까지 · 브랜드 결제": "Up to {count} campuses per run · paid by the brand",
+  "섭외 · 조율 · 이행 검수 · 통합 리포트": "Sourcing · coordination · fulfilment review · combined report",
+  "범위가 정해질 때 계약금, 리포트 검수 뒤 잔금": "A deposit once the scope is set, the balance after the report is reviewed",
+  "{price} / 건": "{price} / sponsorship",
+  "{price}부터 / 회": "From {price} / run",
+  "협찬 수수료와 별도 리포트비는 없어요.": "There's no sponsorship fee and no separate report fee.",
+  "행사 운영권은 양쪽이 계약서를 확인한 뒤 계약서 화면에서 결제해요. 사지 않아도 협찬은 그대로예요.":
+    "The event operation pass is paid on the agreement once both sides have confirmed it. The sponsorship stands without it.",
+  "협찬금은 학생단체에, 현장 집행비는 집행 업체에 브랜드가 직접 지급해요. uniconnect는 맡아 두거나 대신 내지 않아요.":
+    "Brands pay sponsorship money to the student group and field costs to the vendor directly. uniconnect never holds or advances them.",
+  "여러 캠퍼스에 한 번에 집행하려면 메뉴의 캠퍼스 캠페인에서 요청해요.": "To run on several campuses at once, ask from Campus Campaign in the menu.",
+  "한 회에 캠퍼스 3곳까지, 운영비는 60만 원부터예요. 계약금과 잔금으로 나눠 내고, 섭외부터 결과 보고까지 맡겨요.":
+    "Up to 3 campuses per run, with the operating fee from ₩600,000. Pay it as a deposit and a balance, and leave sourcing through reporting to us.",
+  "계약금: 범위가 정해질 때": "Deposit: when the scope is set",
+  "잔금: 리포트 검수 뒤": "Balance: after the report is reviewed",
+  "계약금을 결제했어요. 운영팀이 학교 섭외를 시작해요.": "The deposit is paid. The team starts reaching schools.",
+  "잔금까지 결제했어요. 캠페인이 끝났어요.": "The balance is paid too. The campaign is complete.",
+  "운영팀이 리포트 검수를 마쳤어요. 잔금을 결제해 주세요.": "The team has reviewed the report. Please pay the balance.",
+  "잔금 계좌 입금을 요청했어요. 입금이 확인되면 마무리돼요.": "You asked to pay the balance by bank transfer. It's settled once the deposit is confirmed.",
+  "계약금 결제하기": "Pay the deposit",
+  "잔금 결제하기": "Pay the balance",
+  "캠퍼스 캠페인 계약금": "Campus campaign deposit",
+  "캠퍼스 캠페인 잔금": "Campus campaign balance",
+  "행사 운영권": "Event operation pass",
+  "행사 운영권 결제": "Pay for the event operation pass",
+  "운영권 결제하기 · {price}": "Buy the pass · {price}",
+  "운영권 계좌 입금을 요청했어요. 입금이 확인되면 열려요.": "You asked to pay for the pass by bank transfer. It opens once the deposit is confirmed.",
+  "운영권을 결제했어요. QR 연동 쿠폰, 직원 사용 확인, 상세 리포트를 쓸 수 있어요.":
+    "The pass is paid. QR-linked coupons, staff redemption checks and the detailed report are open.",
+  "양쪽이 계약서를 확인하면 행사 운영권을 결제할 수 있어요.": "The event operation pass can be bought once both sides confirm the agreement.",
+  "운영권을 사면 이 협찬의 QR 연동 쿠폰, 직원 사용 확인, 상세 리포트를 써요. 사지 않아도 협찬은 그대로예요.":
+    "With the pass, this sponsorship gets QR-linked coupons, staff redemption checks and the detailed report. The sponsorship stands without it.",
+  "브랜드가 운영권을 사기 전이라 쿠폰과 직원 사용 확인은 쓰지 않아요. QR 체크인은 그대로 세요.":
+    "The brand hasn't bought the pass, so coupons and staff checks are off. QR check-ins still count.",
+  "브랜드 계정에서 볼 수 있어요. 학교별 · 월별 · 단체 종류별 ROAS, 가장 좋았던 협찬과 아쉬웠던 협찬, 예산 계획기를 한 화면에서 봐요.":
+    "Available to brand accounts: ROAS by school, month and kind of group, the best and weakest sponsorships, and a budget planner on one screen.",
 }
 
 export default en
