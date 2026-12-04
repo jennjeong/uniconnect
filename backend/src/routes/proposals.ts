@@ -9,7 +9,7 @@ import { text } from "../lib/validation.js"
 import { notify } from "../lib/notices.js"
 import { createRateLimit, senderKey } from "../lib/rateLimit.js"
 import { statusOf } from "../lib/proposals.js"
-import { assertCanOffer, countOffer } from "../lib/pro.js"
+import { countOffer } from "../lib/pro.js"
 import { programForOffer } from "../lib/programs.js"
 import { isOpen } from "./board.js"
 import { requireAccount } from "../middleware/session.js"
@@ -224,10 +224,7 @@ proposalsRouter.post("/", async (req, res) => {
   const event = proposedEvent(account, text(req.body?.eventId))
   // 조건은 메시지와 따로(금액, 수량, 기한, 혜택, 일정 조정). 없으면 예전처럼 메시지만.
   const terms = parseTerms(req.body?.terms, event)
-  assertCanOffer(database, account)
   await proposalsPerHour.take(senderKey(req, database, account))
-  // 한도를 세는 동안 함께 온 제안이 먼저 세졌을 수 있어 다시 본다.
-  assertCanOffer(database, account)
 
   // 계정이 있는 단체는 브랜드의 다음 캠페인에 대한 제안을 받은편지함에 받고,
   // 계정이 있는 브랜드는 단체의 다음 행사에 대한 제안을 받는다. 거절된 것은

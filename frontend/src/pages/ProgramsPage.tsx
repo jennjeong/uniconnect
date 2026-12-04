@@ -88,7 +88,7 @@ function ProgramList({ sample, onOpen, onBack, onNotice }: Props) {
         onBack={onBack}
         eyebrow={tc("eyebrow", "캠퍼스 캠페인")}
         title={t("여러 학교에 한 번에")}
-        description={t("지역, 기간, 학교 수를 적어 요청하면, 운영팀이 견적을 보내요. 운영비만 결제하고, 섭외부터 결과 보고까지 맡겨요.")}
+        description={t("한 회에 캠퍼스 3곳까지, 운영비는 60만 원부터예요. 계약금과 잔금으로 나눠 내고, 섭외부터 결과 보고까지 맡겨요.")}
         actions={
           !sample && (
             <Pill onClick={() => setWriting((open) => !open)} aria-expanded={writing}>
@@ -220,7 +220,7 @@ function ProgramForm({ onDone }: { onDone: (program: Program) => void }) {
       <div className="programs-row">
         <label>
           {t("학교 수")}
-          <input inputMode="numeric" max={50} min={1} onChange={set("schools")} type="number" value={brief.schools} />
+          <input inputMode="numeric" max={3} min={1} onChange={set("schools")} type="number" value={brief.schools} />
         </label>
         <label>
           {t("학교당 수량")}
@@ -258,7 +258,8 @@ function ProgramForm({ onDone }: { onDone: (program: Program) => void }) {
 function ProgramDetail({ id, sample, onBack, onNotice, onPropose, tick, author }: Props & { id: string }) {
   const [program, setProgram] = useState<Program | null>(sample ? exampleProgram(thisMonth()) : null)
   const [failed, setFailed] = useState("")
-  const [paying, setPaying] = useState(false)
+  // 결제하는 몫: 범위가 정해질 때의 계약금, 리포트 검수 뒤의 잔금.
+  const [paying, setPaying] = useState<"deposit" | "balance" | false>(false)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -348,6 +349,14 @@ function ProgramDetail({ id, sample, onBack, onNotice, onPropose, tick, author }
                     <th scope="row">{t("운영비 (uniconnect에 결제, 부가세 포함)")}</th>
                     <td>{fullWon(quote.feeWithVat)}</td>
                   </tr>
+                  <tr>
+                    <th scope="row">{t("계약금: 범위가 정해질 때")}</th>
+                    <td>{fullWon(quote.depositWithVat)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("잔금: 리포트 검수 뒤")}</th>
+                    <td>{fullWon(quote.balanceWithVat)}</td>
+                  </tr>
                   {quote.costs.map((cost) => (
                     <tr key={cost.label}>
                       <th scope="row">{t("실비: {label}", { label: cost.label })}</th>
@@ -372,14 +381,22 @@ function ProgramDetail({ id, sample, onBack, onNotice, onPropose, tick, author }
           ) : (
             <p className="programs-hint">{t("운영팀이 요청서를 보고 견적을 준비하고 있어요.")}</p>
           )}
-          {program.paidAt && <p className="programs-hint">{t("운영비를 결제했어요. 운영팀이 학교 섭외를 시작해요.")}</p>}
+          {program.paidAt && !program.balancePaidAt && <p className="programs-hint">{t("계약금을 결제했어요. 운영팀이 학교 섭외를 시작해요.")}</p>}
+          {program.balancePaidAt && <p className="programs-hint">{t("잔금까지 결제했어요. 캠페인이 끝났어요.")}</p>}
+          {program.balanceDue && !program.transferRequested && <p className="programs-hint">{t("운영팀이 리포트 검수를 마쳤어요. 잔금을 결제해 주세요.")}</p>}
+          {program.transferRequested && status === "완료" && <p className="programs-hint">{t("잔금 계좌 입금을 요청했어요. 입금이 확인되면 마무리돼요.")}</p>}
           {program.transferRequested && status === "견적" && <p className="programs-hint">{t("계좌 입금을 요청했어요. 입금이 확인되면 섭외를 시작해요.")}</p>}
           {!sample && (status === "견적" || status === "접수") && (
             <div className="programs-actions">
-              {status === "견적" && quote && <Pill onClick={() => setPaying(true)}>{t("운영비 결제하기")}</Pill>}
+              {status === "견적" && quote && <Pill onClick={() => setPaying("deposit")}>{t("계약금 결제하기")}</Pill>}
               <Pill disabled={busy} onClick={() => void withdraw()} variant="outline">
                 {t("요청 거두기")}
               </Pill>
+            </div>
+          )}
+          {!sample && program.balanceDue && !program.transferRequested && quote && (
+            <div className="programs-actions">
+              <Pill onClick={() => setPaying("balance")}>{t("잔금 결제하기")}</Pill>
             </div>
           )}
         </section>
@@ -399,18 +416,19 @@ function ProgramDetail({ id, sample, onBack, onNotice, onPropose, tick, author }
       )}
 
       {quote && (
-        <Presence show={paying}>
+        <Presence show={Boolean(paying)}>
           <PaymentModal
-            amount={quote.fee}
-            kind="program"
+            amount={paying === "balance" ? quote.balance : quote.deposit}
+            kind={paying === "balance" ? "programBalance" : "program"}
             lines={[
-              { label: t("상품"), value: t("캠퍼스 캠페인 운영비") },
+              { label: t("상품"), value: paying === "balance" ? t("캠퍼스 캠페인 잔금") : t("캠퍼스 캠페인 계약금") },
               { label: t("캠페인"), value: brief.name },
             ]}
             onClose={() => setPaying(false)}
             onTransferAsked={() => {
+              const balance = paying === "balance"
               setPaying(false)
-              onNotice(t("계좌 입금을 요청했어요. 입금이 확인되면 섭외를 시작해요."))
+              onNotice(balance ? t("잔금 계좌 입금을 요청했어요. 입금이 확인되면 마무리돼요.") : t("계좌 입금을 요청했어요. 입금이 확인되면 섭외를 시작해요."))
               load()
             }}
             targetId={program.id}

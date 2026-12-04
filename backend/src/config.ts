@@ -59,6 +59,9 @@ export const config = {
   supportEmail: process.env.SUPPORT_EMAIL,
   // Campus Local 판매를 연다. 화면과 약관을 함께 바꾸는 날에 켠다(docs/LEGAL.md).
   localOnSale: process.env.LOCAL_ON_SALE === "on",
+  // 행사 운영권(lib/operationPass.ts) 판매를 연다. 켠 뒤에 양쪽이 확인한 계약서는 운영권을
+  // 사야 쿠폰, 매장 방문 확인, 상세 리포트를 쓴다. 화면과 약관이 함께 나가는 날에 켠다.
+  operationPassOnSale: process.env.OPERATION_PASS === "on",
   // 프론트엔드를 다른 출처에서 호스팅할 때만 필요하다.
   corsOrigin: process.env.CORS_ORIGIN,
   // 캠퍼스 주변의 실시간 매장을 위한 Kakao Local의 REST 키다

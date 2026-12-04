@@ -70,14 +70,14 @@ export function Footer({
         ? [
             { label: t("내 정보"), onClick: onOpenProfile },
             { label: t("메시지"), onClick: onOpenMessages },
-            { label: t("요금제"), onClick: onOpenPlans },
+            { label: t("요금 안내"), onClick: onOpenPlans },
             { label: t("FAQ · 질문하기"), onClick: onOpenFaq },
             { label: t("로그아웃"), onClick: onLogout },
           ]
         : [
             { label: t("로그인"), onClick: onLogin },
             { label: t("회원가입"), onClick: onSignup },
-            { label: t("요금제"), onClick: onOpenPlans },
+            { label: t("요금 안내"), onClick: onOpenPlans },
             { label: t("FAQ · 질문하기"), onClick: onOpenFaq },
           ],
     },

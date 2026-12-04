@@ -110,7 +110,14 @@ export const sampleReportId = "sp-busking"
 export const canReadReport = (database: Database, account: Account, id: string, visitor: boolean) => {
   if (visitor) return isDemoAccount(database, account) && id === sampleReportId
   const found = sponsorshipFor(database, account, id)
-  return Boolean(found && reportOpen(found.event))
+  return Boolean(found && reportOpen(found.event) && !passLocked(found))
+}
+
+// 행사 운영권(lib/operationPass.ts)을 사기 전인 협찬은 상세 리포트를 열지 않는다.
+function passLocked(found: NonNullable<ReturnType<typeof sponsorshipFor>>) {
+  if (!("measurement" in found) || !found.measurement) return false
+  const sponsor = found.measurement.sponsors.find((item) => item.id === found.sponsorship.id)
+  return Boolean(sponsor ? sponsor.passLocked : found.measurement.passLocked)
 }
 
 // 리포트 번호: 행사 날짜와 협찬의 짧은 해시.

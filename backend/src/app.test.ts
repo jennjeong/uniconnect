@@ -42,6 +42,34 @@ const { backupSettled, getDatabase, loadDatabase, saveDatabase } = await import(
 const { DEMO_PASSWORD } = await import("./data/seed.js")
 // 행사의 새 몫이 시작할 때처럼 모든 현장 집계를 0으로 둔다.
 const emptyVenue = (await import("./lib/methods.js")).emptyVenueCounts()
+// 결제 기반(주문, 카드, 이체, 환불, 만료, 프로모션 코드)의 시험은 기간형 상품 하나로 흐름을 본다.
+// Growth는 2026-12 요금 개편으로 판매를 마쳤으므로(lib/pro.ts) 그 전의 판매 조건을 시험에서만
+// 다시 등록한다. 판매를 마친 원래 상품은 retiredGrowth로 따로 시험한다.
+const billingLib = await import("./lib/billing.js")
+const retiredGrowth = billingLib.productOf("pro")
+const { HttpError } = await import("./lib/errors.js")
+const { proUntil } = await import("./lib/plan.js")
+billingLib.sell("pro", {
+  ...retiredGrowth,
+  quote(database, account) {
+    if (account.role !== "브랜드") throw new HttpError(403, "Growth는 브랜드 계정만 쓸 수 있어요.")
+    const { pro, proDays } = billingLib.prices
+    return { amount: pro, orderName: proUntil(database, account.id) ? `Growth ${proDays}일 연장` : `Growth ${proDays}일` }
+  },
+})
+// 상단 광고도 판매를 마쳤지만(lib/ads.ts), 계정 단위 상품의 주문 규칙을 보는 시험이 그 전의 조건으로 쓴다.
+const retiredAd = billingLib.productOf("ad")
+const { adPrice } = await import("./lib/ads.js")
+const { findListing } = await import("./lib/catalog.js")
+billingLib.sell("ad", {
+  ...retiredAd,
+  quote(database, account) {
+    if (!findListing(database, account)) throw new HttpError(409, "소개를 먼저 등록해야 광고할 수 있어요.")
+    const { amount, renewing } = adPrice(database, account)
+    const { adDays } = billingLib.prices
+    return { amount, orderName: renewing ? `상단 광고 ${adDays}일 연장 (10% 할인)` : `상단 광고 ${adDays}일` }
+  },
+})
 
 let server: Server
 let baseUrl = ""
@@ -7474,7 +7502,7 @@ test("a brand reads its sponsorship's detailed report free from the event day, a
   assert.equal((await call("GET", `/insights/shared/${shareToken}`)).status, 404)
 })
 
-test("a free brand sends five proposals a month; Pro lifts the limit for 30 days at a time and marks its listing", async () => {
+test("proposals have no monthly limit; Growth is no longer sold, and a Growth already paid keeps its partner requests and PARTNERS mark", async () => {
   const { token: brand, listingId } = await listedMember("pro@pro-cafe.kr", "pro-pass-123", "브랜드")
   // 제안할 단체 여섯이며 각각 다가오는 행사가 있다.
   const groups: string[] = []
@@ -7482,27 +7510,34 @@ test("a free brand sends five proposals a month; Pro lifts the limit for 30 days
     groups.push((await listedMember(`pro-club-${index}@syu.ac.kr`, "pro-pass-123")).listingId)
   }
   await call("POST", "/events", { name: "프로 캠페인", date: "2026-12-24", people: "50명", types: ["제품"] }, brand)
+  // 기본 협찬은 0원이라 제안에 월 한도가 없다. 거둔 제안도 상관없다.
   for (const group of groups.slice(0, 5)) assert.equal((await call("POST", "/proposals", { matchId: group }, brand)).status, 201)
-  const blocked = await call("POST", "/proposals", { matchId: groups[5] }, brand)
-  assert.equal(blocked.status, 402)
-  assert.match(blocked.data.error, /5건까지/)
+  assert.equal((await call("DELETE", `/proposals/${groups[0]}`, undefined, brand)).status, 200)
+  assert.equal((await call("POST", "/proposals", { matchId: groups[5] }, brand)).status, 201)
   const plan = (await call("GET", "/billing", undefined, brand)).data.plan
-  assert.deepEqual([plan.pro, plan.offersThisMonth, plan.freeOffers], [false, 5, 5])
+  assert.deepEqual([plan.pro, plan.freeOffers], [false, null])
 
-  // 요금제 표는 로그인 없이 읽고, 판매 중인 Growth만 가격과 주문 종류가 있다.
+  // 요금 표는 로그인 없이 읽는다: 기본 협찬 0원, 행사 운영권(판매 전에는 준비 중), 캠퍼스 캠페인 시작가.
   const table = (await call("GET", "/billing/plans")).data
-  assert.deepEqual(table.plans.map((row: { id: string; status: string }) => [row.id, row.status]), [
-    ["free", "open"],
-    ["local", "soon"],
-    ["growth", "open"],
-  ])
-  const growth = table.plans[2]
-  assert.deepEqual([growth.price, growth.priceWithVat, growth.days, growth.orderKind], [249000, 273900, 30, "pro"])
-  assert.deepEqual([table.plans[0].limits.offersPerMonth, growth.limits.offersPerMonth], [5, null])
-  // 수수료와 리포트 가격은 없다.
-  assert.deepEqual([table.feeRate, table.vatRate, table.reportPrice], [undefined, 0.1, undefined])
-  // 준비 중인 Local은 결제가 열리기 전까지 가격과 주문 종류를 싣지 않는다.
-  assert.deepEqual([table.plans[1].price, table.plans[1].priceWithVat, table.plans[1].orderKind], [null, null, null])
+  assert.deepEqual(
+    table.plans.map((row: { id: string; status: string; price: number; priceWithVat: number }) => [row.id, row.status, row.price, row.priceWithVat]),
+    [
+      ["basic", "open", 0, 0],
+      ["pass", "soon", 19000, 20900],
+      ["campaign", "open", 600000, 660000],
+    ],
+  )
+  assert.deepEqual([table.plans[2].campuses, table.plans[2].depositRate, table.vatRate], [3, 0.5, 0.1])
+  config.operationPassOnSale = true
+  try {
+    assert.equal((await call("GET", "/billing/plans")).data.plans[1].status, "open")
+  } finally {
+    config.operationPassOnSale = false
+  }
+  // Growth와 상단 광고는 판매를 마쳤다(410). 아래는 그 전에 산 기간이 남은 경우다.
+  const account = getDatabase().accounts.find((item) => item.email === "pro@pro-cafe.kr")!
+  assert.throws(() => retiredGrowth.quote(getDatabase(), account, ""), (error: { status?: number }) => error.status === 410)
+  assert.throws(() => retiredAd.quote(getDatabase(), account, ""), (error: { status?: number }) => error.status === 410)
 
   // 유료 Pro는 30일이고, 그 뒤에 30일이 더 붙는다.
   const { order } = (await call("POST", "/billing/orders", { kind: "pro", targetId: "" }, brand)).data
@@ -7530,9 +7565,11 @@ test("a free brand sends five proposals a month; Pro lifts the limit for 30 days
   assert.equal((await ask("12월 공릉동 대학 축제 중 관객 300명 이상인 행사를 찾아 주세요.")).status, 201)
   assert.equal((await ask("1월 개강 행사 중 카페와 맞는 곳을 찾아 주세요.")).status, 201)
   assert.equal((await ask("하나 더 부탁드려요. 2월 졸업식 행사요.")).status, 409)
-  // 포트폴리오가 열리고, 무료 브랜드의 것은 잠겨 있다.
+  // 포트폴리오는 모든 브랜드에 열리고, 브랜드가 아니면 잠겨 있다.
   assert.equal((await call("GET", "/analytics/portfolio", undefined, brand)).data.locked, false)
   assert.equal((await call("GET", "/analytics/portfolio", undefined, club)).data.locked, true)
+  const plainBrand = await signUpMember("plain@plain-cafe.kr", "pro-pass-123", "브랜드")
+  assert.equal((await call("GET", "/analytics/portfolio", undefined, plainBrand)).data.locked, false)
 
   // 리스팅이 단체에 PARTNERS로 보인다.
   const seen = (await call("GET", "/brands", undefined, club)).data
@@ -7687,7 +7724,7 @@ test("the operators' console lists what needs them, members with their record, a
     const seen = (await admin("/overview")).data
     assert.equal(seen.weekly.length, 8)
     assert.deepEqual(Object.keys(seen.attention).sort(), ["alerts", "applications", "cancels", "disputes", "inquiries", "programs", "referrals", "reports", "stale", "suspended", "transfers"])
-    assert.deepEqual(Object.keys(seen.revenue.byKind).sort(), ["ad", "fee", "local", "pro", "program", "report"])
+    assert.deepEqual(Object.keys(seen.revenue.byKind).sort(), ["ad", "fee", "local", "pass", "pro", "program", "programBalance", "report"])
 
     await signUpMember("console@syu.ac.kr", "console-pass-123")
     const found = (await admin("/accounts?q=console%40syu")).data.accounts
@@ -8162,7 +8199,6 @@ test("Campus Local sells a 30-day pass that runs one always-on coupon campaign a
   const { addDays, todayInKorea } = await import("./lib/dates.js")
   const { prunePasses } = await import("./lib/measurements.js")
   const { config } = await import("./config.js")
-  const plans = async () => (await call("GET", "/billing/plans")).data.plans.find((item: { id: string }) => item.id === "local")
   const { token: brand } = await listedMember("local@local-cafe.kr", "local-pass-123", "브랜드")
   const { token: group } = await listedMember("local@syu.ac.kr", "local-pass-123", "학생단체")
   const pay = async () => {
@@ -8173,15 +8209,13 @@ test("Campus Local sells a 30-day pass that runs one always-on coupon campaign a
     return payment
   }
 
-  // 판매를 열기 전에는 가격을 보여 주지 않고 사지 못한다.
-  assert.deepEqual([(await plans()).status, (await plans()).price], ["soon", null])
+  // 판매를 열기 전에는 사지 못한다. 2026-12 요금 개편 뒤 공개 요금 표에는 싣지 않는다.
+  assert.equal((await call("GET", "/billing/plans")).data.plans.some((item: { id: string }) => item.id === "local"), false)
   assert.equal((await call("POST", "/billing/orders", { kind: "local" }, brand)).status, 404)
   assert.equal((await call("POST", "/local/campaign", { store: "카페", title: "할인" }, brand)).status, 402)
 
   config.localOnSale = true
   try {
-    const row = await plans()
-    assert.deepEqual([row.status, row.price, row.priceWithVat, row.days, row.orderKind], ["open", 79_000, 86_900, 30, "local"])
     assert.equal((await call("GET", "/local", undefined, group)).status, 403)
     assert.equal((await call("POST", "/billing/orders", { kind: "local" }, group)).status, 403)
     assert.equal((await call("POST", "/local/campaign", { store: "카페", title: "할인" }, brand)).status, 402)
@@ -8303,16 +8337,13 @@ test("Growth includes the always-on campaign once Local is on sale, and Local ca
   const growth = await call("POST", "/billing/orders", { kind: "pro" }, brand)
   const payment = paymentsOf(getDatabase()).find((item) => item.id === growth.data.order.id)!
   markPaid(getDatabase(), payment, { method: "transfer" })
-  const coupons = async () => (await call("GET", "/billing/plans")).data.plans.map((item: { limits: { alwaysOnCoupons: boolean } | null }) => item.limits?.alwaysOnCoupons)
 
   // 판매를 열기 전에는 Growth로도 열 수 없다.
-  assert.deepEqual(await coupons(), [false, undefined, false])
   assert.equal((await call("POST", "/local/campaign", { store: "카페", title: "할인" }, brand)).status, 402)
   assert.equal((await call("GET", "/local", undefined, brand)).data.includedInGrowth, false)
 
   config.localOnSale = true
   try {
-    assert.deepEqual(await coupons(), [false, true, true])
     const local = (await call("GET", "/local", undefined, brand)).data
     assert.deepEqual([local.includedInGrowth, local.until], [true, payment.periodEnd])
     const order = await call("POST", "/billing/orders", { kind: "local" }, brand)
@@ -10068,7 +10099,7 @@ test("the console tells a backup's last success, next run and whether it is late
   assert.deepEqual([hourly.state, hourly.next], ["delayed", "2026-11-15T00:00:00.000Z"])
 })
 
-test("a brand asks for a campus campaign, the operators quote it and paying the operating fee starts it", async () => {
+test("a brand asks for a campus campaign of up to three campuses, the operators quote it from 600,000 won, and the fee is paid as a deposit and a balance", async () => {
   const { markCancelled, markPaid, paymentsOf } = await import("./lib/billing.js")
   const { todayInKorea } = await import("./lib/dates.js")
   const { config: settings } = await import("./config.js")
@@ -10076,12 +10107,14 @@ test("a brand asks for a campus campaign, the operators quote it and paying the 
   const { token: other } = await listedMember("program@other-brand.kr", "program-pass-1!", "브랜드")
   const { token: group } = await listedMember("program@syu.ac.kr", "program-pass-1!", "학생단체")
   const month = todayInKorea().slice(0, 7)
-  const brief = { name: "봄 학기 시음", product: "탄산수 신제품", regions: ["서울", "경기"], from: month, to: month, schools: 5, perSchool: 300, audience: "1~2학년" }
+  const brief = { name: "봄 학기 시음", product: "탄산수 신제품", regions: ["서울", "경기"], from: month, to: month, schools: 3, perSchool: 300, audience: "1~2학년" }
 
   // 브랜드 회원만 낸다. 데모 계정과 학생단체는 못 낸다.
   assert.equal((await call("POST", "/programs", brief, group)).status, 403)
   assert.equal((await call("POST", "/programs", brief, await login("브랜드"))).status, 403)
   assert.equal((await call("POST", "/programs", { ...brief, schools: 0 }, brand)).status, 400)
+  // 한 회에 캠퍼스는 세 곳까지다.
+  assert.equal((await call("POST", "/programs", { ...brief, schools: 4 }, brand)).status, 400)
   assert.equal((await call("POST", "/programs", { ...brief, from: "2000-01", to: "2000-02" }, brand)).status, 400)
   const created = await call("POST", "/programs", brief, brand)
   assert.equal(created.status, 201, JSON.stringify(created.data))
@@ -10107,34 +10140,42 @@ test("a brand asks for a campus campaign, the operators quote it and paying the 
     assert.equal((await fetch(`${baseUrl}/admin/programs`)).status, 403)
     assert.ok((await admin("GET", "")).data.programs.some((item: { id: string }) => item.id === id))
     assert.equal((await admin("PUT", `/${id}/quote`, { fee: 5_000 })).status, 400)
+    // 운영비는 60만 원부터다.
+    assert.equal((await admin("PUT", `/${id}/quote`, { fee: 599_000 })).status, 400)
     assert.equal((await admin("POST", `/${id}/status`, { status: "집행 중" })).status, 409)
     const quoted = await admin("PUT", `/${id}/quote`, { fee: 1_500_000, costs: [{ label: "단체 지원금", amount: 2_500_000 }, { label: "물류", amount: 500_000 }] })
     assert.equal(quoted.status, 200, JSON.stringify(quoted.data))
     assert.deepEqual([quoted.data.program.status, quoted.data.program.quote.costTotal, quoted.data.program.quote.feeWithVat], ["견적", 3_000_000, 1_650_000])
 
-    // 플랫폼은 운영비(부가세 포함)만 받는다. 실비는 결제 금액에 들어가지 않는다.
+    const quoteView = quoted.data.program.quote as unknown as Record<string, number>
+    assert.deepEqual([quoteView.deposit, quoteView.depositWithVat, quoteView.balance, quoteView.balanceWithVat], [750_000, 825_000, 750_000, 825_000])
+    // 플랫폼은 운영비(부가세 포함)만 받는다. 실비는 결제 금액에 들어가지 않는다. 범위가 정해진
+    // 지금은 계약금을 낸다.
     assert.equal((await call("POST", "/billing/orders", { kind: "program", targetId: id }, other)).status, 404)
     const order = await call("POST", "/billing/orders", { kind: "program", targetId: id }, brand)
     assert.equal(order.status, 200, JSON.stringify(order.data))
-    assert.equal(order.data.order.amount, 1_650_000)
+    assert.deepEqual([order.data.order.amount, order.data.order.orderName], [825_000, "캠퍼스 캠페인 계약금 · 봄 학기 시음"])
     const payment = paymentsOf(getDatabase()).find((item) => item.id === order.data.order.id)!
     markPaid(getDatabase(), payment, { method: "transfer" })
     const paid = (await call("GET", `/programs/${id}`, undefined, brand)).data.program
     assert.equal(paid.status, "섭외 중")
     assert.ok(paid.paidAt)
+    // 잔금은 리포트를 검수해 완료한 뒤에 낸다.
+    assert.equal(paid.balanceDue, false)
+    assert.equal((await call("POST", "/billing/orders", { kind: "programBalance", targetId: id }, brand)).status, 409)
 
     // 결제한 뒤에는 브랜드가 직접 거두지 못하고, 견적도 바뀌지 않는다.
     assert.equal((await call("POST", `/programs/${id}/withdraw`, {}, brand)).status, 409)
-    assert.equal((await admin("PUT", `/${id}/quote`, { fee: 10_000 })).status, 409)
+    assert.equal((await admin("PUT", `/${id}/quote`, { fee: 1_000_000 })).status, 409)
     assert.equal((await admin("POST", `/${id}/status`, { status: "취소" })).status, 409)
     assert.equal((await admin("POST", `/${id}/status`, { status: "집행 중" })).data.program.status, "집행 중")
 
     // 손익(#404): 매출은 결제된 운영비(부가세 전)이고, 운영자가 적은 직접비와 시간으로 남는 금액을 본다.
     assert.equal((await admin("PUT", `/${id}/ops`, { directCost: 400_000, hours: 0.3 })).status, 400)
     const ops = await fetch(`${baseUrl}/admin/programs/${id}/ops`, { method: "PUT", headers: { "X-Admin-Token": "test-admin-token", "Content-Type": "application/json" }, body: JSON.stringify({ directCost: 400_000, hours: 10 }) })
-    assert.deepEqual(((await ops.json()) as { margin: unknown }).margin, { revenue: 1_500_000, directCost: 400_000, hours: 10, margin: 1_100_000, perHour: 110_000 })
+    assert.deepEqual(((await ops.json()) as { margin: unknown }).margin, { revenue: 750_000, directCost: 400_000, hours: 10, margin: 350_000, perHour: 35_000 })
     const listedMargin = (await (await fetch(`${baseUrl}/admin/programs`, { headers: { "X-Admin-Token": "test-admin-token" } })).json()) as { programs: { id: string; margin: { margin: number } }[] }
-    assert.equal(listedMargin.programs.find((item: { id: string }) => item.id === id)!.margin.margin, 1_100_000)
+    assert.equal(listedMargin.programs.find((item: { id: string }) => item.id === id)!.margin.margin, 350_000)
     // 분석 화면: 견적 → 결제 전환과 재주문이다.
     const insights = (await (await fetch(`${baseUrl}/admin/insights`, { headers: { "X-Admin-Token": "test-admin-token" } })).json()) as { programs: { quoted: number; paid: number; quoteToPaid: number | null } }
     assert.ok(insights.programs.quoted >= 1 && insights.programs.paid >= 1)
@@ -10168,9 +10209,27 @@ test("a brand asks for a campus campaign, the operators quote it and paying the 
     assert.equal((await admin("PUT", `/${pending}/quote`, { fee: 3_000_000 })).status, 200)
     // 돈이 오가지 않는 대기 주문은 캠페인을 거둘 때 함께 취소된다.
     const idle = (await call("POST", "/billing/orders", { kind: "program", targetId: pending }, brand)).data.order
-    assert.equal(idle.amount, 3_300_000)
+    assert.equal(idle.amount, 1_650_000)
     assert.equal((await call("POST", `/programs/${pending}/withdraw`, {}, brand)).data.program.status, "취소")
     assert.equal(paymentsOf(getDatabase()).find((item) => item.id === idle.id)!.status, "cancelled")
+
+    // 계약금을 내고 집행한 뒤 운영자가 리포트를 검수해 완료하면 잔금을 낸다.
+    const full = (await call("POST", "/programs", brief, brand)).data.program.id as string
+    await admin("PUT", `/${full}/quote`, { fee: 600_000 })
+    const deposit = (await call("POST", "/billing/orders", { kind: "program", targetId: full }, brand)).data.order
+    assert.equal(deposit.amount, 330_000)
+    markPaid(getDatabase(), paymentsOf(getDatabase()).find((item) => item.id === deposit.id)!, { method: "transfer" })
+    await admin("POST", `/${full}/status`, { status: "집행 중" })
+    assert.equal((await admin("POST", `/${full}/status`, { status: "완료" })).status, 200)
+    assert.equal((await call("GET", `/programs/${full}`, undefined, brand)).data.program.balanceDue, true)
+    const balance = (await call("POST", "/billing/orders", { kind: "programBalance", targetId: full }, brand)).data.order
+    assert.deepEqual([balance.amount, balance.orderName], [330_000, "캠퍼스 캠페인 잔금 · 봄 학기 시음"])
+    markPaid(getDatabase(), paymentsOf(getDatabase()).find((item) => item.id === balance.id)!, { method: "transfer" })
+    const settled = (await call("GET", `/programs/${full}`, undefined, brand)).data.program
+    assert.deepEqual([settled.balanceDue, Boolean(settled.balancePaidAt)], [false, true])
+    assert.equal((await call("POST", "/billing/orders", { kind: "programBalance", targetId: full }, brand)).status, 409)
+    const fullMargin = (await (await fetch(`${baseUrl}/admin/programs`, { headers: { "X-Admin-Token": "test-admin-token" } })).json()) as { programs: { id: string; margin: { revenue: number } }[] }
+    assert.equal(fullMargin.programs.find((item: { id: string }) => item.id === full)!.margin.revenue, 600_000)
   } finally {
     settings.adminToken = savedToken
   }
@@ -10183,7 +10242,7 @@ test("a brand asks for a campus campaign, the operators quote it and paying the 
 
   // 내보내기에 들어가고, 탈퇴하면 지워진다.
   const exported = (await call("GET", "/auth/export", undefined, brand)).data
-  assert.equal(exported.programs.length, 8)
+  assert.equal(exported.programs.length, 9)
   // 운영자만 보는 손익은 내보내기에 없다.
   assert.ok(exported.programs.every((program: Record<string, unknown>) => !("ops" in program)))
   assert.ok(getDatabase().programs!.some((program) => program.ops))
@@ -10219,7 +10278,7 @@ test("an operator picks candidate groups for a paid campus campaign, and the bra
   try {
     // 결제 전에는 후보를 담을 수 없다.
     assert.equal((await admin("PUT", `/${id}/candidates`, { candidates: [{ groupId: firstId }] })).status, 409)
-    await admin("PUT", `/${id}/quote`, { fee: 100_000 })
+    await admin("PUT", `/${id}/quote`, { fee: 600_000 })
     const order = await call("POST", "/billing/orders", { kind: "program", targetId: id }, brand)
     markPaid(getDatabase(), paymentsOf(getDatabase()).find((item) => item.id === order.data.order.id)!, { method: "transfer" })
 
@@ -10278,8 +10337,8 @@ test("an operator picks candidate groups for a paid campus campaign, and the bra
   assert.equal(report.schools.length, 1)
   assert.deepEqual([report.schools[0].coupons, report.schools[0].visits, report.schools[0].venue, report.schools[0].itemsDone, report.schools[0].proofs, report.schools[0].sharedWith], [8, 4, 20, 1, 1, 1])
   assert.deepEqual([report.totals.sent, report.totals.accepted, report.totals.confirmed, report.totals.scans], [1, 1, 1, 30])
-  // 운영비 10만 원(실비 없음)을 방문 4건으로 나눈다.
-  assert.equal(report.totals.costPerVisit, 25_000)
+  // 지금까지 낸 운영비(60만 원의 계약금 30만 원, 실비 없음)를 방문 4건으로 나눈다.
+  assert.equal(report.totals.costPerVisit, 75_000)
   // 프로모션 코드로 할인받았으면 실제로 낸 운영비가 비용이다.
   const feePayment = getDatabase().payments!.find((entry) => entry.id === getDatabase().programs!.find((entry) => entry.id === id)!.paymentId)!
   const fullSupply = feePayment.supply
@@ -11120,19 +11179,6 @@ test("in a campaign several groups joined, only the brand sets the result method
 })
 
 // 2026-11-27의 정책 결정 7건(보안 점검 run-2에서 정책으로 남긴 것).
-test("a withdrawn proposal still counts toward a free brand's five a month", async () => {
-  const { addDays, todayInKorea } = await import("./lib/dates.js")
-  const { token: brand } = await listedMember("cap@cap-cafe.kr", "cap-pass-123", "브랜드")
-  const groups: string[] = []
-  for (let index = 0; index < 6; index += 1) groups.push((await listedMember(`cap-club-${index}@syu.ac.kr`, "cap-pass-123")).listingId)
-  await call("POST", "/events", { name: "한도 캠페인", date: addDays(todayInKorea(), 20), people: "50명", types: ["제품"] }, brand)
-  for (const group of groups.slice(0, 5)) assert.equal((await call("POST", "/proposals", { matchId: group }, brand)).status, 201)
-  // 거둬도 이미 메일이 간 제안이라 한도는 돌아오지 않는다.
-  assert.equal((await call("DELETE", `/proposals/${groups[0]}`, undefined, brand)).status, 200)
-  assert.equal((await call("POST", "/proposals", { matchId: groups[5] }, brand)).status, 402)
-  assert.equal((await call("GET", "/billing", undefined, brand)).data.plan.offersThisMonth, 5)
-})
-
 // 수락된 단체의 제안 하나와 그 계약서. 양쪽이 확인한 상태로 돌려준다.
 async function confirmedAgreement(prefix: string) {
   const { addDays, todayInKorea } = await import("./lib/dates.js")
@@ -11148,6 +11194,47 @@ async function confirmedAgreement(prefix: string) {
   assert.equal((await call("POST", `/agreements/${request.id}/confirm`, undefined, brand)).status, 200)
   return { group, brand, event, fields, id: request.id as string, items: agreement.items as { id: string; side: string; label: string }[] }
 }
+
+test("an event operation pass: once on sale, a confirmed sponsorship keeps its QR but needs the pass for coupons, visits and the detailed report", async () => {
+  const { markPaid, markCancelled, paymentsOf } = await import("./lib/billing.js")
+  const { activeMethodsOf } = await import("./lib/methods.js")
+  // 판매 전에 확정한 협찬은 잠기지 않고 운영권을 팔지 않는다.
+  const before = await confirmedAgreement("prepass")
+  assert.equal((await call("GET", `/agreements/${before.id}`, undefined, before.brand)).data.agreement.pass, undefined)
+  assert.equal((await call("POST", "/billing/orders", { kind: "pass", targetId: before.id }, before.brand)).status, 404)
+
+  config.operationPassOnSale = true
+  try {
+    const { brand, group, id, fields } = await confirmedAgreement("pass")
+    const share = () => getDatabase().measurements.flatMap((item) => item.sponsors).find((item) => item.id === `sp-${id}`)!
+    const kinds = () => {
+      const measurement = getDatabase().measurements.find((item) => item.sponsors.some((sponsor) => sponsor.id === `sp-${id}`))!
+      return activeMethodsOf(measurement, share()).map((method) => method.kind)
+    }
+    assert.equal(share().passLocked, true)
+    assert.deepEqual(kinds(), ["qr"])
+    const view = (await call("GET", `/agreements/${id}`, undefined, brand)).data.agreement
+    assert.deepEqual([view.pass.locked, view.pass.paid, view.pass.canBuy, view.pass.priceWithVat], [true, false, true, 20900])
+    // 단체는 잠긴 것만 보고 결제하지 않는다.
+    assert.equal((await call("GET", `/agreements/${id}`, undefined, group)).data.agreement.pass.canBuy, false)
+    assert.equal((await call("POST", "/billing/orders", { kind: "pass", targetId: id }, group)).status, 403)
+
+    const { order } = (await call("POST", "/billing/orders", { kind: "pass", targetId: id }, brand)).data
+    assert.deepEqual([order.amount, order.orderName], [20900, `행사 운영권 · ${fields.name}`])
+    const payment = paymentsOf(getDatabase()).find((item) => item.id === order.id)!
+    markPaid(getDatabase(), payment, { method: "transfer" })
+    assert.equal(share().passLocked, undefined)
+    assert.deepEqual(kinds(), ["qr", "coupon", "visit"])
+    assert.equal((await call("GET", `/agreements/${id}`, undefined, brand)).data.agreement.pass.paid, true)
+    // 한 협찬에 한 번만 산다.
+    assert.equal((await call("POST", "/billing/orders", { kind: "pass", targetId: id }, brand)).status, 409)
+    // 환불하면 다시 잠긴다.
+    markCancelled(getDatabase(), payment, "시험 환불")
+    assert.equal(share().passLocked, true)
+  } finally {
+    config.operationPassOnSale = false
+  }
+})
 
 test("moving a confirmed sponsorship's event to a new date asks both sides to confirm again; a new name doesn't", async () => {
   const { addDays, todayInKorea } = await import("./lib/dates.js")

@@ -1,7 +1,6 @@
 
 import { budgetView, setBudget } from "../lib/budget.js"
 import { HttpError } from "../lib/errors.js"
-import { isPro } from "../lib/plan.js"
 import { portfolio } from "../lib/portfolio.js"
 import { reportState } from "../lib/premiumReport.js"
 import { finishedSponsorships } from "../lib/sponsorships.js"
@@ -27,12 +26,12 @@ analyticsRouter.get("/", (req, res) => {
   })
 })
 
-// 캠퍼스 포트폴리오(lib/portfolio.ts)다. Growth 브랜드는 자기 것을,
-// 방문자는 예시로 데모 브랜드의 것을 보고, 나머지는 잠긴 모습을 본다.
+// 캠퍼스 포트폴리오(lib/portfolio.ts)다. 브랜드는 자기 것을, 방문자는 예시로 데모 브랜드의
+// 것을 본다. 2026-12 요금 개편으로 Growth 없이 모든 브랜드에 연다. 브랜드가 아니면 잠긴다.
 analyticsRouter.get("/portfolio", (req, res) => {
   const owner = brandOwner(req)
   const database = getDatabase()
-  if (!owner || (req.account && !isPro(database, owner.id))) {
+  if (!owner) {
     res.json({ locked: true })
     return
   }

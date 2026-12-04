@@ -14,17 +14,21 @@ import type {
   SponsorOffer,
 } from "../types.js"
 import { contractState } from "./agreements.js"
-import { markCancelled, paymentsOf, sell, supplyOf, withVat } from "./billing.js"
+import { markCancelled, paymentsOf, prices, sell, supplyOf, withVat } from "./billing.js"
 import { listedTo, shownTo } from "./catalog.js"
 import { todayInKorea } from "./dates.js"
 import { HttpError } from "./errors.js"
 import { ownerOf } from "./owners.js"
+import { programCampuses } from "./planTable.js"
 import { statusOf } from "./proposals.js"
 import { text } from "./validation.js"
 
 // 캠퍼스 캠페인(#400): 브랜드가 여러 대학 행사에서 한 번에 집행하고 결과를 받는 상품이다.
-// 브랜드가 요청서를 내면 운영자가 견적을 쓰고, 브랜드는 운영비만 플랫폼에 낸다. 실비(단체
-// 지원·물류·제작)는 견적에 금액만 보이고 브랜드가 직접 지급한다(lib/payouts.ts로 기록).
+// 한 회에 캠퍼스 최대 3곳이며 운영비는 60만 원부터다(prices.programFrom). 브랜드가 요청서를
+// 내면 운영자가 견적을 쓰고, 브랜드는 운영비만 플랫폼에 낸다: 범위가 정해질 때 계약금
+// (prices.programDepositRate), 리포트를 검수해 완료한 뒤 잔금이다. 협찬금과 실비(밴더의
+// 배송·제작·현장 인력)는 견적에 금액만 보이고 브랜드가 각자에게 직접 준다(lib/payouts.ts로
+// 기록). 플랫폼은 협찬금을 맡아 두거나 밴더비를 대신 내지 않는다.
 // 학교마다의 제안·계약·측정은 기존 기능을 그대로 쓴다(#402).
 
 export const programLimits = {
@@ -33,13 +37,13 @@ export const programLimits = {
   // 거둔 것까지 한 계정의 캠페인은 이만큼까지다. 만들고 거두기를 되풀이해 문서를 키우지 못하게 한다.
   total: 50,
   regions: 5,
-  schools: 50,
+  schools: programCampuses,
   perSchool: 100_000,
   // 요청서의 기간은 이번 달부터 이만큼의 달 안이다.
   months: 12,
   costs: 10,
-  // 운영비(부가세 전)의 범위다.
-  minFee: 10_000,
+  // 운영비(부가세 전)의 범위다. 캠퍼스 최대 3곳 한 회의 시작가부터다.
+  minFee: prices.programFrom,
   // 운영자가 한 캠페인에 담는 후보 단체의 수다.
   candidates: 100,
   maxFee: 100_000_000,
@@ -98,7 +102,7 @@ export function parseBrief(body: unknown, today = todayInKorea()): ProgramBrief 
   if (from < thisMonth || to < from || monthsBetween(thisMonth, to) >= programLimits.months) {
     throw new HttpError(400, "기간은 이번 달부터 12달 안에서 골라 주세요.")
   }
-  const schools = count(input.schools, 1, programLimits.schools, "학교 수는 1곳부터 50곳까지예요.")
+  const schools = count(input.schools, 1, programLimits.schools, `캠퍼스는 한 회에 ${programLimits.schools}곳까지예요.`)
   const perSchool = count(input.perSchool ?? 0, 0, programLimits.perSchool, "학교당 수량을 확인해 주세요.")
   const unit = limited(input.unit, 6, "수량 단위는 6자까지 쓸 수 있어요.")
   const audience = limited(input.audience, 100, "대상 설명은 100자까지 쓸 수 있어요.")
@@ -124,7 +128,7 @@ export function parseBrief(body: unknown, today = todayInKorea()): ProgramBrief 
 // 운영자의 견적을 확인한다.
 export function parseQuote(body: unknown, now = new Date()): ProgramQuote {
   const input = (body ?? {}) as Record<string, unknown>
-  const fee = count(input.fee, programLimits.minFee, programLimits.maxFee, "운영비는 1만 원부터 1억 원까지예요.")
+  const fee = count(input.fee, programLimits.minFee, programLimits.maxFee, "운영비는 60만 원부터 1억 원까지예요.")
   if (input.costs !== undefined && !Array.isArray(input.costs)) throw new HttpError(400, "실비 항목을 확인해 주세요.")
   const raw = (input.costs ?? []) as unknown[]
   if (raw.length > programLimits.costs) throw new HttpError(400, "실비 항목은 열 줄까지예요.")
@@ -148,9 +152,19 @@ export function addProgram(database: Database, account: Account, brief: ProgramB
   return program
 }
 
-// 아직 결제하지 않은 캠페인의 대기 중인 주문이다.
+// 운영비를 계약금과 잔금으로 나눈다. 계약금은 10원 단위로 올리고 나머지가 잔금이다.
+export function splitFee(fee: number) {
+  const deposit = Math.ceil((fee * prices.programDepositRate) / 10) * 10
+  return { deposit, balance: fee - deposit }
+}
+
+// 아직 결제하지 않은 캠페인의 대기 중인 계약금 주문이다.
 const waitingOrder = (database: Database, program: Program) =>
   paymentsOf(database).find((payment) => payment.kind === "program" && payment.targetId === program.id && payment.status === "pending")
+
+// 잔금의 대기 중인 주문이다.
+const waitingBalance = (database: Database, program: Program) =>
+  paymentsOf(database).find((payment) => payment.kind === "programBalance" && payment.targetId === program.id && payment.status === "pending")
 
 // 대기 중인 주문이 돈이 오가는 중인지: 카드 승인을 보냈거나(paymentKey), 계좌 이체를 하겠다고
 // 했다(transferRequestedAt). 그런 주문이 있으면 견적을 바꾸거나 캠페인을 취소하지 않는다. 이체는
@@ -347,12 +361,15 @@ export function parseOps(body: unknown, now = new Date()): NonNullable<Program["
   return { directCost, hours, ...(note ? { note } : {}), updatedAt: now.toISOString() }
 }
 
-// 캠페인의 손익(#404): 매출은 결제된 운영비(부가세 전)이고, 환불되면 0이다. 남는 금액은
+// 캠페인의 손익(#404): 매출은 결제된 운영비(계약금과 잔금, 부가세 전)이고, 환불된 몫은 0이다. 남는 금액은
 // 매출에서 운영자가 적은 직접비를 뺀 것이며, 운영 시간으로 나눠 시간당 남는 금액을 본다.
 // 실비는 브랜드가 직접 내므로 매출에도 비용에도 들어가지 않는다.
 export function programMargin(database: Database, program: Program) {
-  const payment = program.paymentId ? paymentsOf(database).find((item) => item.id === program.paymentId) : undefined
-  const revenue = payment?.status === "paid" ? supplyOf(payment) : 0
+  const paidSupply = (id: string | undefined) => {
+    const payment = id ? paymentsOf(database).find((item) => item.id === id) : undefined
+    return payment?.status === "paid" ? supplyOf(payment) : 0
+  }
+  const revenue = paidSupply(program.paymentId) + paidSupply(program.balancePaymentId)
   const directCost = program.ops?.directCost ?? 0
   const hours = program.ops?.hours ?? 0
   const margin = revenue - directCost
@@ -382,16 +399,28 @@ export function programConversion(database: Database) {
 
 // 브랜드와 콘솔이 보는 캠페인이다. 실비 합계와 결제할 금액(부가세 포함)을 더한다.
 export function programView(database: Database, program: Program) {
-  const quote = program.quote
-    ? { ...program.quote, costTotal: program.quote.costs.reduce((sum, cost) => sum + cost.amount, 0), feeWithVat: withVat(program.quote.fee) }
+  const split = program.quote ? splitFee(program.quote.fee) : null
+  const quote = program.quote && split
+    ? {
+        ...program.quote,
+        costTotal: program.quote.costs.reduce((sum, cost) => sum + cost.amount, 0),
+        feeWithVat: withVat(program.quote.fee),
+        deposit: split.deposit,
+        depositWithVat: withVat(split.deposit),
+        balance: split.balance,
+        balanceWithVat: withVat(split.balance),
+      }
     : null
-  const pending = waitingOrder(database, program)
+  const pending = waitingOrder(database, program) ?? waitingBalance(database, program)
   return {
     id: program.id,
     brief: program.brief,
     status: program.status,
     quote,
     paidAt: program.paidAt ?? null,
+    // 잔금은 운영자가 리포트를 검수해 완료한 뒤에 낸다.
+    balanceDue: program.status === "완료" && Boolean(split?.balance) && !program.balancePaidAt,
+    balancePaidAt: program.balancePaidAt ?? null,
     // 계좌이체를 요청해 운영자 확인을 기다린다.
     transferRequested: Boolean(pending?.transferRequestedAt),
     ...(program.cancelReason ? { cancelReason: program.cancelReason } : {}),
@@ -411,7 +440,7 @@ sell("program", {
     if (account.role !== "브랜드") throw new HttpError(403, "캠퍼스 캠페인은 브랜드 계정만 결제할 수 있어요.")
     const program = findOwnProgram(database, account.id, targetId)
     if (program.status !== "견적" || !program.quote) throw new HttpError(409, "견적이 나온 캠페인만 결제할 수 있어요.")
-    return { amount: program.quote.fee, orderName: `캠퍼스 캠페인 운영비 · ${program.brief.name}` }
+    return { amount: splitFee(program.quote.fee).deposit, orderName: `캠퍼스 캠페인 계약금 · ${program.brief.name}` }
   },
   // 결제됨: 섭외를 시작한다.
   fulfil(database, payment: Payment) {
@@ -424,5 +453,31 @@ sell("program", {
     const program = programsOf(database).find((item) => item.id === payment.targetId && item.paymentId === payment.id)
     if (!program || program.status === "취소") return
     Object.assign(program, { status: "취소", cancelReason: "운영비 환불", updatedAt: new Date().toISOString() })
+  },
+})
+
+// 잔금: 운영자가 리포트를 검수해 캠페인을 완료한 뒤 낸다.
+sell("programBalance", {
+  quote(database, account, targetId) {
+    if (account.role !== "브랜드") throw new HttpError(403, "캠퍼스 캠페인은 브랜드 계정만 결제할 수 있어요.")
+    const program = findOwnProgram(database, account.id, targetId)
+    if (program.status !== "완료" || !program.quote) throw new HttpError(409, "리포트 검수를 마친 캠페인의 잔금만 결제할 수 있어요.")
+    if (program.balancePaidAt) throw new HttpError(409, "잔금을 이미 냈어요.")
+    const { balance } = splitFee(program.quote.fee)
+    if (balance <= 0) throw new HttpError(409, "낼 잔금이 없어요.")
+    return { amount: balance, orderName: `캠퍼스 캠페인 잔금 · ${program.brief.name}` }
+  },
+  fulfil(database, payment: Payment) {
+    const program = programsOf(database).find((item) => item.id === payment.targetId)
+    if (!program || program.balancePaidAt) return
+    Object.assign(program, { balancePaymentId: payment.id, balancePaidAt: payment.paidAt, updatedAt: new Date().toISOString() })
+  },
+  // 환불됨: 잔금을 다시 내야 하는 상태로 돌린다. 캠페인은 이미 끝났으므로 그대로 둔다.
+  revoke(database, payment) {
+    const program = programsOf(database).find((item) => item.id === payment.targetId && item.balancePaymentId === payment.id)
+    if (!program) return
+    delete program.balancePaymentId
+    delete program.balancePaidAt
+    program.updatedAt = new Date().toISOString()
   },
 })

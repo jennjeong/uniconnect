@@ -565,11 +565,15 @@ export type EventSponsor = {
   // 매장 방문만 센다.
   methods?: MeasureMethod[]
   confirmedMethods?: MeasureMethod[]
+  // 행사 운영권(lib/operationPass.ts)을 사기 전이라 쿠폰과 매장 방문 확인을 쓰지 않는다.
+  passLocked?: true
 }
 
 // 행사 하나의 실시간 측정이다. 집계, 시간별 스캔, 최근 기록, 목표를 담는다.
 // `code`는 행사의 체크인 주소에 들어 있다.
 export type Measurement = {
+  // 브랜드 캠페인의 행사 운영권을 사기 전이다(EventSponsor.passLocked와 같다).
+  passLocked?: true
   // 두 쪽이 처음 계약서를 확인했을 때의 예상 인원. QR 상한의 기준이다.
   agreedAudience?: number
   eventId: string
@@ -956,7 +960,9 @@ export type ShopInvite = {
 // 계정이 플랫폼에 내는 돈이다(lib/billing.ts). 협찬이 확정될 때 브랜드가
 // 내는 15% 수수료, 상세 리포트, Pro 한 달, 양쪽이 사는 상단 광고 한 달
 // (lib/ads.ts)이 있다.
-export type PaymentKind = "fee" | "report" | "pro" | "ad" | "local" | "program"
+// pass는 행사 운영권, program은 캠퍼스 캠페인 계약금, programBalance는 그 잔금이다.
+// fee, report, pro, ad, local은 판매를 마친 상품으로 지난 결제 기록에만 남는다.
+export type PaymentKind = "fee" | "report" | "pro" | "ad" | "local" | "program" | "programBalance" | "pass"
 
 // 프로모션 코드(#346). percent나 amountOff 중 하나로 공급가액에서 빼고, kinds가 비었으면
 // 모든 상품에 쓴다. 기간은 한국 날짜이며, 대기 중이거나 결제된 주문만 횟수에 든다.
@@ -1346,9 +1352,12 @@ export type Program = {
   brief: ProgramBrief
   status: ProgramStatus
   quote?: ProgramQuote
-  // 운영비를 낸 결제다.
+  // 운영비의 계약금을 낸 결제다.
   paymentId?: string
   paidAt?: string
+  // 리포트 검수 뒤 낸 잔금의 결제다.
+  balancePaymentId?: string
+  balancePaidAt?: string
   // 취소 사유이며, 브랜드가 취소했으면 비어 있다.
   cancelReason?: string
   // 운영자가 고른 후보 단체와 그 행사다. 브랜드가 골라 제안을 보낸다(#402).

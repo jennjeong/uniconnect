@@ -11,6 +11,7 @@ import { starPath } from "../components/Stars"
 import { TermsList } from "../components/TermsList"
 import { AgreementStatus } from "../components/AgreementStatus"
 import { PreEventCheck } from "../components/PreEventCheck"
+import { PaymentModal } from "../modals/PaymentModal"
 import { DisputePanel } from "../components/DisputePanel"
 import { ContractClauses } from "../components/ContractClauses"
 import { carriers, trackingLink } from "../data/carriers"
@@ -339,6 +340,51 @@ function methodCount(method: MeasureMethod, counts: Metrics) {
 }
 
 const sameMethods = (a: MeasureMethod[], b: MeasureMethod[]) => JSON.stringify(a) === JSON.stringify(b)
+
+// 행사 운영권(backend lib/operationPass.ts): 협찬 한 건마다 매장이나 브랜드가 협찬이 확정된 뒤
+// 행사 전에 골라서 산다. 사면 QR 연동 쿠폰, 직원 사용 확인, 상세 리포트가 열린다. 사지 않아도
+// 협찬과 QR 체크인은 그대로다. 단체는 상태만 본다.
+function PassPanel({ agreement, onNotice, onReload }: { agreement: Agreement; onNotice: (message: string) => void; onReload: () => void }) {
+  const [buying, setBuying] = useState(false)
+  const pass = agreement.pass
+  if (!pass) return null
+  const brand = agreement.side === "brand"
+  const note = pass.paid
+    ? t("운영권을 결제했어요. QR 연동 쿠폰, 직원 사용 확인, 상세 리포트를 쓸 수 있어요.")
+    : !pass.locked
+      ? t("양쪽이 계약서를 확인하면 행사 운영권을 결제할 수 있어요.")
+      : brand
+        ? t("운영권을 사면 이 협찬의 QR 연동 쿠폰, 직원 사용 확인, 상세 리포트를 써요. 사지 않아도 협찬은 그대로예요.")
+        : t("브랜드가 운영권을 사기 전이라 쿠폰과 직원 사용 확인은 쓰지 않아요. QR 체크인은 그대로 세요.")
+  return (
+    <section aria-labelledby="agreement-pass-title" className="agreement-section">
+      <h2 id="agreement-pass-title">{t("행사 운영권")}</h2>
+      <p className="field-hint">{note}</p>
+      {pass.transferRequested && <p className="field-hint">{t("운영권 계좌 입금을 요청했어요. 입금이 확인되면 열려요.")}</p>}
+      {pass.canBuy && !pass.transferRequested && (
+        <Pill onClick={() => setBuying(true)}>{t("운영권 결제하기 · {price}", { price: fullWon(pass.priceWithVat) })}</Pill>
+      )}
+      <Presence show={buying}>
+        <PaymentModal
+          amount={pass.price}
+          kind="pass"
+          lines={[
+            { label: t("상품"), value: t("행사 운영권") },
+            { label: t("행사"), value: agreement.eventName },
+          ]}
+          onClose={() => setBuying(false)}
+          onTransferAsked={() => {
+            setBuying(false)
+            onNotice(t("운영권 계좌 입금을 요청했어요. 입금이 확인되면 열려요."))
+            onReload()
+          }}
+          targetId={agreement.id}
+          title={t("행사 운영권 결제")}
+        />
+      </Presence>
+    </section>
+  )
+}
 
 // 행사에서 협찬을 확인하는 방식(협찬 확인 방식). 전자 계약서 바로 아래에 있다.
 // 쓰는 방식은 몇 개든 되고, 각 방식을 현장에서 확인하는 쪽(어느 한쪽 또는
@@ -1750,6 +1796,12 @@ export function AgreementPage({
       />
 
       <PreEventCheck agreement={agreement} />
+
+      <PassPanel
+        agreement={agreement}
+        onNotice={onNotice}
+        onReload={() => api.agreement(agreement.id).then((result) => setAgreement(result.agreement), onError)}
+      />
 
       <MethodsPanel
         agreement={agreement}

@@ -37,7 +37,7 @@ export function exampleProgram(month: string): Program {
       regions: ["서울", "경기"],
       from: month,
       to: month,
-      schools: 5,
+      schools: 3,
       perSchool: 300,
       unit: "잔",
       audience: "1~2학년",
@@ -45,7 +45,7 @@ export function exampleProgram(month: string): Program {
     },
     status: "섭외 중",
     quote: {
-      fee: 1_500_000,
+      fee: 900_000,
       costs: [
         { label: "단체 지원금", amount: 2_500_000 },
         { label: "물류", amount: 500_000 },
@@ -53,9 +53,15 @@ export function exampleProgram(month: string): Program {
       note: "학교마다 행사 하나, 시음 300잔 기준이에요.",
       quotedAt: `${month}-01T00:00:00.000Z`,
       costTotal: 3_000_000,
-      feeWithVat: 1_650_000,
+      feeWithVat: 990_000,
+      deposit: 450_000,
+      depositWithVat: 495_000,
+      balance: 450_000,
+      balanceWithVat: 495_000,
     },
     paidAt: `${month}-02T00:00:00.000Z`,
+    balanceDue: false,
+    balancePaidAt: null,
     transferRequested: false,
     schools: [
       { groupId: "example-a", name: "가온대 축제기획단", school: "가온대학교", event: { id: "example-a", name: "가온 봄 축제", date: `${month}-20` }, note: "축제 사흘, 하루 2,000명", state: "행사 완료", offerId: "example-a" },
@@ -76,6 +82,6 @@ export function exampleProgramReport(month: string): ProgramReport {
       { ...row, groupId: "example-a", name: "가온대 축제기획단", school: "가온대학교", campaignId: "example-a", eventName: "가온 봄 축제 시음", date: `${month}-20`, state: "행사 완료", itemsDone: 3, proofs: 5, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300 },
       { ...row, groupId: "example-b", name: "누리대 밴드 동아리", school: "누리대학교", campaignId: "example-b", eventName: "정기 공연 시음", date: `${month}-24`, state: "계약 확인", itemsDone: 1, proofs: 1, scans: 0, coupons: 0, visits: 0, sales: 0, venue: 0 },
     ],
-    totals: { sent: 3, accepted: 2, confirmed: 2, finished: 1, itemsDone: 4, itemsTotal: 6, proofs: 6, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300, cost: 4_500_000, costPerVisit: 32_609 },
+    totals: { sent: 3, accepted: 2, confirmed: 2, finished: 1, itemsDone: 4, itemsTotal: 6, proofs: 6, scans: 1240, coupons: 412, visits: 138, sales: 1_242_000, venue: 300, cost: 3_900_000, costPerVisit: 28_261 },
   }
 }

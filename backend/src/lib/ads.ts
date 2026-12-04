@@ -26,12 +26,9 @@ export function adOf(database: Database, account: Account) {
 sell("ad", {
   targetless: true,
   quote(database, account) {
-    if (!findListing(database, account)) throw new HttpError(409, "소개를 먼저 등록해야 광고할 수 있어요.")
-    const { amount, renewing } = adPrice(database, account)
-    return {
-      amount,
-      orderName: renewing ? `상단 광고 ${prices.adDays}일 연장 (10% 할인)` : `상단 광고 ${prices.adDays}일`,
-    }
+    // 2026-12 요금 개편으로 판매를 마쳤다. 이미 낸 기간은 끝날 때까지 돈다.
+    void findListing(database, account)
+    throw new HttpError(410, "상단 광고는 더 이상 팔지 않아요.")
   },
   // 결제됨: 오늘부터, 또는 이미 낸 일수 뒤로 30일 더한다.
   fulfil(database, payment) {

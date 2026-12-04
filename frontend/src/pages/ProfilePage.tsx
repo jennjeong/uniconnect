@@ -4,9 +4,6 @@ import { AnimatedNumber } from "../components/AnimatedNumber"
 import { api } from "../api"
 import { Icon, type IconName } from "../components/Icon"
 import { Pill } from "../components/Pill"
-import { AdCard } from "../components/AdCard"
-import { LocalCard } from "../components/LocalCard"
-import { PlanCard } from "../components/PlanCard"
 import { PushSetting } from "../components/PushSetting"
 import { RevealTitle } from "../components/RevealText"
 import { ShareButton } from "../components/ShareButton"
@@ -119,7 +116,6 @@ export function ProfilePage({
   onDevices,
   onPayments,
   onPlan,
-  onAd,
   onTeam,
   socialProviders,
   onSocialLink,
@@ -156,10 +152,8 @@ export function ProfilePage({
   onDevices?: () => void
   // 계정이 플랫폼에 낸 결제(단체는 광고, 브랜드는 전부).
   onPayments?: () => void
-  // 알림이 가는 곳과 함께 보이는 브랜드의 요금제 카드(components/PlanCard.tsx).
+  // 브랜드의 요금 안내 카드를 보인다.
   onPlan?: (message: string) => void
-  // Where the 상단 광고 card's notices go (components/AdCard.tsx).
-  onAd: (message: string) => void
   // 소유자와 함께 계정을 운영하는 사람들. 데모 계정에는 없다.
   onTeam?: () => void
   // 로그인용으로 연결할 카카오나 네이버(소유자의 것. 데모 계정에는 없다).
@@ -226,7 +220,7 @@ export function ProfilePage({
     { id: "profile-prefs", icon: "bell", label: t("알림과 표시") },
     ...(together ? [{ id: "profile-together", icon: "users" as IconName, label: t("함께하는 사람") }] : []),
     ...(invite ? [{ id: "profile-invite", icon: "share" as IconName, label: t("친구 초대") }] : []),
-    ...(onPlan ? [{ id: "profile-plan", icon: "won" as IconName, label: t("요금제") }] : []),
+    ...(onPlan ? [{ id: "profile-plan", icon: "won" as IconName, label: t("요금") }] : []),
     { id: "profile-data", icon: "download", label: t("내 데이터") },
   ]
 
@@ -302,7 +296,6 @@ export function ProfilePage({
                   <dt>{labels.offer}</dt>
                   <dd>{listing.offer}</dd>
                 </dl>
-                <AdCard onNotice={onAd} role={account.role} />
                 <ul className="summary-chips">
                   <li>{t("기본 정보 {count}개", { count: listing.facts?.length ?? 0 })}</li>
                   <li>{t("SNS {count}개", { count: listing.sns?.length ?? 0 })}</li>
@@ -693,9 +686,11 @@ export function ProfilePage({
           )}
 
           {onPlan && (
-            <SettingsCard caption={t("무료로 시작하고 더 많은 제안과 분석은 Growth로 써요.")} icon="won" id="profile-plan" title={t("요금제")}>
-              <PlanCard onNotice={onPlan} />
-              <LocalCard onNotice={onPlan} />
+            <SettingsCard caption={t("협찬 매칭과 확정은 0원이에요.")} icon="won" id="profile-plan" title={t("요금")}>
+              <ul className="plans-notes">
+                <li>{t("행사 운영권은 양쪽이 계약서를 확인한 뒤 계약서 화면에서 결제해요. 사지 않아도 협찬은 그대로예요.")}</li>
+                <li>{t("여러 캠퍼스에 한 번에 집행하려면 메뉴의 캠퍼스 캠페인에서 요청해요.")}</li>
+              </ul>
             </SettingsCard>
           )}
 

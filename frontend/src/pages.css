@@ -2112,8 +2112,9 @@
   text-align: left;
 }
 
+/* 다른 달의 날짜도 읽을 수 있는 대비(4.5:1)를 지킨다. */
 .calendar-day.outside .day-number {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .day-number {
